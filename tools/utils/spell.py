@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: iso-8859-13 -*-
+# -*- coding: utf-8 -*-
 '''
 $Id: spell.py,v 1.4 2003/11/24 23:51:16 alga Exp $
 
@@ -7,11 +7,11 @@ Paleidimas:
 
   python3 spell.py [-m] [infile]
 
-     -m     -- nurodo, kad þodþius reikia dëti á lietuviu.zodziai ir
+     -m     -- nurodo, kad Å¾odÅ¾ius reikia dÄ—ti Ä¯ lietuviu.zodziai ir
                lietuviu.veiksmazodziai, o ne lietuviu.privatus
 
-     infile -- failas, ið kurio skaityti po vienà þodþius (uþuot
-               skaièius ið klaviatûros)
+     infile -- failas, iÅ¡ kurio skaityti po vienÄ… Å¾odÅ¾ius (uÅ¾uot
+               skaiÄius iÅ¡ klaviatÅ«ros)
 '''
 
 import sys
@@ -30,7 +30,7 @@ def entry(prompt, default=None):
         return result
 
 def binary(prompt, default=False):
-    """Klausimas, á kurá atsakymas yra taip arba ne"""
+    """Klausimas, Ä¯ kurÄ¯ atsakymas yra taip arba ne"""
     default_str = default and "taip" or "ne"
     result = raw_input("%s [%s]> " % (prompt, default_str))
     result.strip()
@@ -51,16 +51,16 @@ def multi(prompt, *args):
         return result[0]
 
 def minkst(zod):
-    """Jei zod baigiasi d arba t, pakeièia dþ arba è
+    """Jei zod baigiasi d arba t, pakeiÄia dÅ¾ arba Ä
 
-    þod-is --> þodþ-io
-    kirt-is --> kirè-io
-    sald-us --> saldþ-iausias
+    Å¾od-is --> Å¾odÅ¾-io
+    kirt-is --> kirÄ-io
+    sald-us --> saldÅ¾-iausias
     """
     if zod[-1] == 't':
-        return zod[:-1] + "è"
+        return zod[:-1] + "Ä"
     elif zod[-1] == 'd':
-        return zod[:-1] + "dþ"
+        return zod[:-1] + "dÅ¾"
     else:
         return zod
 
@@ -68,15 +68,15 @@ def daiktavardis(zodis):
     if zodis.endswith("is"):
         if binary("%s, %sio? " % (zodis, zodis[:-2])):
             return "%s/D" % zodis
-        elif binary("Ar tai vyriðkos giminës daiktavardis?"):
+        elif binary("Ar tai vyriÅ¡kos giminÄ—s daiktavardis?"):
             return  "%s/V" % zodis
-        elif binary("%s, %sø" % (zodis, zodis[:-2])):
+        elif binary("%s, %sÅ³" % (zodis, zodis[:-2])):
             return  "%s/MK" % zodis
         else:
-            print "Vadinasi, %s, %siø" % (zodis, minkst(zodis[:-2]))
+            print "Vadinasi, %s, %siÅ³" % (zodis, minkst(zodis[:-2]))
             return  "%s/MI" % zodis
     elif zodis.endswith("uo"):
-        if binary("Ar tai vyriðkos giminës daiktavardis?"):
+        if binary("Ar tai vyriÅ¡kos giminÄ—s daiktavardis?"):
             return  "%s/V" % zodis
         else:
             return  "%s/M" % zodis
@@ -87,8 +87,8 @@ def daiktavardis(zodis):
 priesdeliai = {
     "a": "ap",
     "b": "at",
-    "c": "á",
-    "d": "ið",
+    "c": "Ä¯",
+    "d": "iÅ¡",
     "e": "nu",
     "f": "pa",
     "g": "par",
@@ -96,11 +96,11 @@ priesdeliai = {
     "i": "pra",
     "j": "pri",
     "k": "su",
-    "l": "uþ",
+    "l": "uÅ¾",
     "m": "apsi",
     "n": "atsi",
-    "o": "ási",
-    "p": "iðsi",
+    "o": "Ä¯si",
+    "p": "iÅ¡si",
     "q": "nusi",
     "r": "pasi",
     "s": "parsi",
@@ -108,15 +108,15 @@ priesdeliai = {
     "u": "prasi",
     "v": "prisi",
     "w": "susi",
-    "x": "uþsi",
+    "x": "uÅ¾si",
     }
 
 def veiksmazodis(inf, es=None, but=None):
     print "Bendratis: %s" % inf
     if es is None:
-        es = entry("Esamasis laikas (kà daro?)> ")
+        es = entry("Esamasis laikas (kÄ… daro?)> ")
     if but is None:
-        but = entry("Bûtasis kartinis (kà darë?)> ")
+        but = entry("BÅ«tasis kartinis (kÄ… darÄ—?)> ")
 
     inf_flag = "T"
     es_flag = "E"
@@ -125,8 +125,8 @@ def veiksmazodis(inf, es=None, but=None):
     if inf[-3] == "y" and es[-3] == "y" and but[-3] == "i":
         inf_flag = "U"
 
-    # Pûti, pûva, puvo, pus
-    if inf[-3] == "û" and es[-3] == "û" and but[-3] == "u":
+    # PÅ«ti, pÅ«va, puvo, pus
+    if inf[:-2].endswith("Å«") and es[:-2].endswith("Å«") and but[-3] == "u":
         inf_flag = "U"
 
     if inf.endswith("yti"):
@@ -164,7 +164,7 @@ def veiksmazodis(inf, es=None, but=None):
                           ))
 
 def kokybinis(zodis):
-    """Paklausia, ar bûdvardis kokybinis, ir gràþina "Q" arba "". """
+    """Paklausia, ar bÅ«dvardis kokybinis, ir grÄ…Å¾ina "Q" arba "". """
 
     if binary("Ar jis yra kokybinis (%s, %sesnis, %siausias, )?" %
               (zodis, zodis[:-2], minkst(zodis[:-2]))):
@@ -179,7 +179,7 @@ def budvardis(zodis):
         return "%s/BN" % zodis
 
 def prideti(failas, zodis):
-    """Prideda þodá á failà"""
+    """Prideda Å¾odÄ¯ Ä¯ failÄ…"""
     f = open(failas, "a")
     f.write(zodis)
     f.write("\n")
@@ -198,7 +198,7 @@ def ispell_yra():
 
 def gauti_zodi(file=None):
     if file is None:
-        return entry("Áveskite pradinæ þodþio formà> ")
+        return entry("Ä®veskite pradinÄ™ Å¾odÅ¾io formÄ…> ")
     while 1:
         line = file.readline()
         line = line.strip()
@@ -206,7 +206,7 @@ def gauti_zodi(file=None):
         if not zodis:
             continue
         if patikrinti(zodis):
-            print "*** %s jau yra þodyne" % zodis
+            print "*** %s jau yra Å¾odyne" % zodis
         else:
             break
     print ">>> %s " % line
@@ -228,7 +228,7 @@ def find_ispell_home():
         return
     else:
         print "Nerandu ispell direktorijos -- " \
-              "nustatykite ISPELLLT aplinkos kintamàjá á direktorijà,\n" \
+              "nustatykite ISPELLLT aplinkos kintamÄ…jÄ¯ Ä¯ direktorijÄ…,\n" \
               "kurioje yra lietuviu.dict ir kiti ispell failai."
         sys.exit(1)
 
@@ -253,9 +253,9 @@ def main(*args):
         while True:
             zodis = gauti_zodi(infile)
             if turim_ispell and patikrinti(zodis):
-                print "Beje, '%s' jau yra þodyne." % zodis
+                print "Beje, '%s' jau yra Å¾odyne." % zodis
             dalis = multi("Kokia tai kalbos dalis?\n",
-                          "veiksmaþodis", "daiktavardis",
+                          "veiksmaÅ¾odis", "daiktavardis",
                           "budvardis", "nekaitoma")
             if maintainer_mode:
                 dalys = { "d": (daiktavardis, "lietuviu.zodziai"),
@@ -272,12 +272,12 @@ def main(*args):
             try:
                 dorokle, failas = dalys[dalis]
                 irasas = dorokle(zodis)
-                print "Dedam á %s:" % failas
+                print "Dedam Ä¯ %s:" % failas
                 print irasas
                 prideti(failas, irasas)
                 if privatus:
                     prideti(privatus, irasas)
-                print "Pridëta."
+                print "PridÄ—ta."
             except KeyError:
                 print "Kas kas?"
     except (EOFError, KeyboardInterrupt):

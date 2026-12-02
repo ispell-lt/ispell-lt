@@ -1,16 +1,16 @@
 #
 #  Copyright (C) 2000 Albertas Agejevas
 #
-#  Licenzija: Vartokit á sveikatà.
+#  Licenzija: Vartokit Ä¯ sveikatÄ….
 #
-#  Èia yra lietuviø kalbos şodşiai, labiau priskiriami prie
-#  gramatikos, o ne leksikos: ávardşiai, jungtukai, dalelytës, 
-#  prielinksniai, skaitvardşiai.
+#  ÄŒia yra lietuviÅ³ kalbos Å¾odÅ¾iai, labiau priskiriami prie
+#  gramatikos, o ne leksikos: Ä¯vardÅ¾iai, jungtukai, dalelytÄ—s, 
+#  prielinksniai, skaitvardÅ¾iai.
 #
 
-# ávardşiai
-ağ
-manæs
+# Ä¯vardÅ¾iai
+aÅ¡
+manÄ™s
 mano
 man
 mane
@@ -19,27 +19,27 @@ manimi
 manim
 manyje
 mes
-mûsø
+mÅ«sÅ³
 mums
 mus
 mumis
 mumyse
-mûsuose
+mÅ«suose
 tu
-tavæs
+tavÄ™s
 tavo
 tau
 tave
 tavimi
 tavim
 tavyje
-jûs
-jûsø
+jÅ«s
+jÅ«sÅ³
 jums
 jus
 jumis
 jumyse
-savæs
+savÄ™s
 savo
 sau
 save
@@ -47,59 +47,59 @@ savimi
 savim
 savyje
 tas/NC
-ğitas/C
+Å¡itas/C
 anas/C
 katras/C
-kaşkatras/C
+kaÅ¾katras/C
 kieno
-kaşkas/C
+kaÅ¾kas/C
 abejoks/C
 abejokia/C
 toks/NC
-ğioks/C
-ğitoks/C
+Å¡ioks/C
+Å¡itoks/C
 anoks/C
 koks/NC
-kaşkoks/C
+kaÅ¾koks/C
 joks/C
 visoks/C
-#visokiausias/C		# bûdvardis
+#visokiausias/C		# bÅ«dvardis
 vienoks/C
 kitoks/C
 pati/D
 ta/NC
-ğita/C
+Å¡ita/C
 ana/C
 katra/C
-kaşkatra/C
+kaÅ¾katra/C
 kita/C
 visa/NC
 tokia/NC
-ğiokia/C
-ğitokia/C
+Å¡iokia/C
+Å¡itokia/C
 anokia/C
 kokia/NC
 kas/CN
-kaşkokia/C
+kaÅ¾kokia/C
 jokia/C
 visokia/C
-#visokiausia/C		# bûdvardis
+#visokiausia/C		# bÅ«dvardis
 vienokia/C
 kitokia/C
-maniğkis/D
-taviğkis/D
-saviğkis/D
-mûsiğkis/D
-jûsiğkis/D
-maniğkë/D
-taviğkë/D
-saviğkë/D
-mûsiğkë/D
-jûsiğkë/D
+maniÅ¡kis/D
+taviÅ¡kis/D
+saviÅ¡kis/D
+mÅ«siÅ¡kis/D
+jÅ«siÅ¡kis/D
+maniÅ¡kÄ—/D
+taviÅ¡kÄ—/D
+saviÅ¡kÄ—/D
+mÅ«siÅ¡kÄ—/D
+jÅ«siÅ¡kÄ—/D
 kitas/B
 visas/BN
 kiekvienas/B
-tûlas/B
+tÅ«las/B
 manas/B
 tavas/B
 savas/B
@@ -110,25 +110,25 @@ abiejose
 
 pats
 paties
-paèiam
-patá
-paèiu
-paèio
-paèiame
+paÄiam
+patÄ¯
+paÄiu
+paÄio
+paÄiame
 patys
-paèiø
+paÄiÅ³
 patiems
-paèius
-paèiais
-paèiuose
+paÄius
+paÄiais
+paÄiuose
 jis
 jo
 jam
-já
+jÄ¯
 juo
 jame
 jie
-jø
+jÅ³
 jiems
 juos
 jais
@@ -136,7 +136,7 @@ juose
 ji
 jos
 jai
-jà
+jÄ…
 ja
 joje
 joms
@@ -146,16 +146,16 @@ jose
 jinai
 mudu
 mudvi
-mudviejø
+mudviejÅ³
 mudviem
 judu
 judvi
-judviejø
+judviejÅ³
 judviem
 
 anuodu
 aniedu
-anødviejø
+anÅ³dviejÅ³
 aniemdviem
 aniedviem
 aniedvi
@@ -163,38 +163,38 @@ anomdviem
 anodviem
 juodu
 jiedu
-jødviejø
+jÅ³dviejÅ³
 jiemdviem
 jiedviem
 jiedvi
 jomdviem
 jodviem
-ğiuodu
-ğiedu
-ğiødviejø
-ğiemdviem
-ğiedviem
-ğiedvi
-ğiomdviem
-ğiodviem
-ğituodu
-ğitiedu
-ğitødviejø
-ğitiemdviem
-ğitiedviem
-ğitiedvi
-ğitomdviem
-ğitodviem
+Å¡iuodu
+Å¡iedu
+Å¡iÅ³dviejÅ³
+Å¡iemdviem
+Å¡iedviem
+Å¡iedvi
+Å¡iomdviem
+Å¡iodviem
+Å¡ituodu
+Å¡itiedu
+Å¡itÅ³dviejÅ³
+Å¡itiemdviem
+Å¡itiedviem
+Å¡itiedvi
+Å¡itomdviem
+Å¡itodviem
 tuodu
 tiedu
-tødviejø
+tÅ³dviejÅ³
 tiemdviem
 tiedviem
 tiedvi
 tomdviem
 todviem
 abu
-abiejø
+abiejÅ³
 abiems
 abiem
 abudu
@@ -203,56 +203,56 @@ abi
 abidvi
 
 katruodu	     	# retas   
-katrødviejø
+katrÅ³dviejÅ³
 katriedviem
 katriemdviem
 
 kuriuodu		# retas
-kuriødviejø
+kuriÅ³dviejÅ³
 kuriedviem
 kuriemdviem
 
 kuriedvi		# retas
-kuriødviejø
+kuriÅ³dviejÅ³
 kuriodviem
 kuriomdviem
 
-katriedvi		# retas, tekstynui neşinomas
-katrødviejø
+katriedvi		# retas, tekstynui neÅ¾inomas
+katrÅ³dviejÅ³
 katrodviem
 katromdviem
 
 
-ğis
-ğio
-ğiam
-ğá
-ğiuo
-ğiame
-ğie
-ğiø
-ğiems
-ğiuos
-ğiais
-ğiuose
-ği
-ğios
-ğiai
-ğià
-ğia
-ğioje
-ğioms
-ğias
-ğiomis
-ğiose
+Å¡is
+Å¡io
+Å¡iam
+Å¡Ä¯
+Å¡iuo
+Å¡iame
+Å¡ie
+Å¡iÅ³
+Å¡iems
+Å¡iuos
+Å¡iais
+Å¡iuose
+Å¡i
+Å¡ios
+Å¡iai
+Å¡iÄ…
+Å¡ia
+Å¡ioje
+Å¡ioms
+Å¡ias
+Å¡iomis
+Å¡iose
 kuris
 kurio
 kuriam
-kurá
+kurÄ¯
 kuriuo
 kuriame
 kurie
-kuriø
+kuriÅ³
 kuriems
 kuriuos
 kuriais
@@ -260,51 +260,51 @@ kuriuose
 kuri
 kurios
 kuriai
-kurià
+kuriÄ…
 kuria
 kurioje
 kurioms
 kurias
 kuriomis
 kuriose
-kaşkuris
-kaşkuriø
-kaşkurá
-kaşkuriuos
-kaşkuriems
-kaşkuriais
-kaşkuriuo
-kaşkurio
-kaşkuriam
-kaşkuriuose
-kaşkuriame
-kaşkurie
-kaşkuri
-kaşkurià
-kaşkurios
-kaşkurioms
-kaşkuriomis
-kaşkurias
-kaşkurioj
-kaşkuriai
-kaşkuriose
-kaşkurioje
-kaşkuria
+kaÅ¾kuris
+kaÅ¾kuriÅ³
+kaÅ¾kurÄ¯
+kaÅ¾kuriuos
+kaÅ¾kuriems
+kaÅ¾kuriais
+kaÅ¾kuriuo
+kaÅ¾kurio
+kaÅ¾kuriam
+kaÅ¾kuriuose
+kaÅ¾kuriame
+kaÅ¾kurie
+kaÅ¾kuri
+kaÅ¾kuriÄ…
+kaÅ¾kurios
+kaÅ¾kurioms
+kaÅ¾kuriomis
+kaÅ¾kurias
+kaÅ¾kurioj
+kaÅ¾kuriai
+kaÅ¾kuriose
+kaÅ¾kurioje
+kaÅ¾kuria
 
-# kiekiniai/kelintiniai ávardşiai, nors linksniuojami kaip skaitvardşiai
+# kiekiniai/kelintiniai Ä¯vardÅ¾iai, nors linksniuojami kaip skaitvardÅ¾iai
 keliolika/H 
 kelioliktas/H
 
 
-# ávardşiuotiniai ávardşiai
+# Ä¯vardÅ¾iuotiniai Ä¯vardÅ¾iai
 tasai
 tojo
 tajam
-tàjá
+tÄ…jÄ¯
 tuoju
 tajame
 tieji
-tøjø
+tÅ³jÅ³
 tiesiems
 tuosius
 taisiais
@@ -312,7 +312,7 @@ tuosiuose
 jisai
 jojo
 jajam
-jájá
+jÄ¯jÄ¯
 juoju
 jajame
 jieji
@@ -320,27 +320,27 @@ jiesiems
 juosius
 jaisiais
 juosiuose
-ğisai
-ğiojo
-ğiajam
-ğájá
-ğiuoju
-ğiajame
-ğieji
-ğiøjø
-ğiesiems
-ğiuosius
-ğiaisiais
-ğiuosiuose
+Å¡isai
+Å¡iojo
+Å¡iajam
+Å¡Ä¯jÄ¯
+Å¡iuoju
+Å¡iajame
+Å¡ieji
+Å¡iÅ³jÅ³
+Å¡iesiems
+Å¡iuosius
+Å¡iaisiais
+Å¡iuosiuose
 manasai
 manasis
 manojo
 manajam
-manàjá
+manÄ…jÄ¯
 manuoju
 manajame
 manieji
-manøjø
+manÅ³jÅ³
 maniesiems
 manuosius
 manaisiais
@@ -349,11 +349,11 @@ tavasai
 tavasis
 tavojo
 tavajam
-tavàjá
+tavÄ…jÄ¯
 tavuoju
 tavajame
 tavieji
-tavøjø
+tavÅ³jÅ³
 taviesiems
 tavuosius
 tavaisiais
@@ -362,11 +362,11 @@ savasai
 savasis
 savojo
 savajam
-savàjá
+savÄ…jÄ¯
 savuoju
 savajame
 savieji
-savøjø
+savÅ³jÅ³
 saviesiems
 savuosius
 savaisiais
@@ -375,11 +375,11 @@ anasai
 anasis
 anojo
 anajam
-anàjá
+anÄ…jÄ¯
 anuoju
 anajame
 anieji
-anøjø
+anÅ³jÅ³
 aniesiems
 anuosius
 anaisiais
@@ -387,72 +387,72 @@ anuosiuose
 toji
 tosios
 tajai
-tàjà
-tàja
+tÄ…jÄ…
+tÄ…ja
 tojoje
 tosioms
-tàsias
+tÄ…sias
 tosiomis
 tosiose
 joji
 josios
 jajai
-jàjà
-jàja
+jÄ…jÄ…
+jÄ…ja
 jojoje
-jøjø
+jÅ³jÅ³
 josioms
-jàsias
+jÄ…sias
 josiomis
 josiose
-ğioji
-ğiosios
-ğiajai
-ğiàjà
-ğiàja
-ğiojoje
-ğiosioms
-ğiàsias
-ğiosiomis
-ğiosiose
+Å¡ioji
+Å¡iosios
+Å¡iajai
+Å¡iÄ…jÄ…
+Å¡iÄ…ja
+Å¡iojoje
+Å¡iosioms
+Å¡iÄ…sias
+Å¡iosiomis
+Å¡iosiose
 manoji
 manajai
-manàjà
-manàja
+manÄ…jÄ…
+manÄ…ja
 manojoje
 manosios
 manosioms
-manàsias
+manÄ…sias
 manosiomis
 manosiose
 tavoji
 tavosios
 tavajai
-tavàjà
-tavàja
+tavÄ…jÄ…
+tavÄ…ja
 tavojoje
 tavosioms
-tavàsias
+tavÄ…sias
 tavosiomis
 tavosiose
 savoji
 savosios
 savajai
-savàjà
-savàja
+savÄ…jÄ…
+savÄ…ja
 savojoje
 savosioms
-savàsias
+savÄ…sias
 savosiomis
 savosiose
 anoji
 anajai
-anàjà
-anàja
+anÄ…jÄ…
+anÄ…ja
 anojoje
 anosios
 anosioms
-anàsias
+anÄ…sias
 anosiomis
 anosiose
 
@@ -465,7 +465,7 @@ betgi
 ogi
 gi
 o
-taèiau
+taÄiau
 tik
 tiktai
 ar
@@ -497,9 +497,9 @@ anei
 nelyginant
 kad
 jog
-# vis dëlto
-dëlto
-uştat
+# vis dÄ—lto
+dÄ—lto
+uÅ¾tat
 
 
 # prieveiksmiai
@@ -507,188 +507,188 @@ kol
 kolei
 tol
 tolei
-ğiol
-ğiolei
-aukğtëliau
+Å¡iol
+Å¡iolei
+aukÅ¡tÄ—liau
 kada
 kur
 kiek
-kodël
+kodÄ—l
 tarsi
 tarytum
-kitàryt
-sàlyginai
-kairën
-değinën
-nuosavybën
-gimtinën
-tëvynën
+kitÄ…ryt
+sÄ…lyginai
+kairÄ—n
+deÅ¡inÄ—n
+nuosavybÄ—n
+gimtinÄ—n
+tÄ—vynÄ—n
 emocionaliai
 emocionaliau
 emocionaliausiai
 
 
-# Suaugtiniai prieveiksmiai iğ DLKT (Tekstyno);
-# Jolanta Kovalevskaitë, Erika Rimkutë: Sudëtinës ir suaugtinës lietuviø kalbos morfologinës samplaikos
-# (dauguma jø yra lietuviu.ivpk)
+# Suaugtiniai prieveiksmiai iÅ¡ DLKT (Tekstyno);
+# Jolanta KovalevskaitÄ—, Erika RimkutÄ—: SudÄ—tinÄ—s ir suaugtinÄ—s lietuviÅ³ kalbos morfologinÄ—s samplaikos
+# (dauguma jÅ³ yra lietuviu.ivpk)
 abipus
-anàdien
+anÄ…dien
 anaiptol
-anàkart
-anàmet
+anÄ…kart
+anÄ…met
 anapus
-anàsyk
-antràkart
-antràsyk
+anÄ…syk
+antrÄ…kart
+antrÄ…syk
 anuokart
 anuosyk
-balaşin
-bemaş
+balaÅ¾in
+bemaÅ¾
 bereik
 beveik
 daugkart
-daugmaş
+daugmaÅ¾
 daugsyk
-değimtkart
+deÅ¡imtkart
 dukart
 dusyk
 gangreit
-ikğiol
+ikÅ¡iol
 iktol
 ikvaliai
 irgi
-iğkart
-iğsyk
-iğties
-iğvien
-iğvis
+iÅ¡kart
+iÅ¡syk
+iÅ¡ties
+iÅ¡vien
+iÅ¡vis
 kaipmat
-kartkartëm
-kartkartëmis
+kartkartÄ—m
+kartkartÄ—mis
 kasdien
-kasdienà
+kasdienÄ…
 kaskart
 kasmet
 kasnakt
 kasryt
 kassyk
 kasvakar
-kaşkada
-kaşkaip
-kaşkiek
-kaşkodël
-kaşkur
+kaÅ¾kada
+kaÅ¾kaip
+kaÅ¾kiek
+kaÅ¾kodÄ—l
+kaÅ¾kur
 keliskart
 kelissyk
 keturiskart
 kieksyk
-kiekvienàkart
-kiekvienàsyk
-kitàdien
-kitàkart
-kitàmet
-kitàsyk
+kiekvienÄ…kart
+kiekvienÄ…syk
+kitÄ…dien
+kitÄ…kart
+kitÄ…met
+kitÄ…syk
 kitkart
 kone
 kuomet
 kurgi
-maşdaug
-maşne
-nëmaş
-nièniekur
+maÅ¾daug
+maÅ¾ne
+nÄ—maÅ¾
+niÄniekur
 niekuomet
-pakarèiui
+pakarÄiui
 paskiemeniui
-paskutinásyk
+paskutinÄ¯syk
 penkiskart
-perdëm
+perdÄ—m
 perdien
 pernakt
 pernelyg
 perniek
 perpus
-pervirğ
-perşiem
-pirmàkart
-pirmàsyk
+pervirÅ¡
+perÅ¾iem
+pirmÄ…kart
+pirmÄ…syk
 pirmukart
 pirmusyk
-poràkart
-poràsyk
+porÄ…kart
+porÄ…syk
 pradieniui
-prameèiui
-prieğpiet
-retkarèiais
+prameÄiui
+prieÅ¡piet
+retkarÄiais
 retsykiais
 suvis
-ğeğiskart
-ğiàdien
-ğiaipgi
-ğiaipjau
-ğiànakt
-ğiandien
-ğiandienà
-ğiapus
-ğièia
-ğiemet
-ğákart
-ğámet
-ğimtàkart
-ğimtàsyk
-ğáryt
-ğásyk
-ğitaip
-ğitiek
-ğiuokart
-ğiuolaik
-ğiuomet
-ğiuosyk
-tàdien
+Å¡eÅ¡iskart
+Å¡iÄ…dien
+Å¡iaipgi
+Å¡iaipjau
+Å¡iÄ…nakt
+Å¡iandien
+Å¡iandienÄ…
+Å¡iapus
+Å¡iÄia
+Å¡iemet
+Å¡Ä¯kart
+Å¡Ä¯met
+Å¡imtÄ…kart
+Å¡imtÄ…syk
+Å¡Ä¯ryt
+Å¡Ä¯syk
+Å¡itaip
+Å¡itiek
+Å¡iuokart
+Å¡iuolaik
+Å¡iuomet
+Å¡iuosyk
+tÄ…dien
 taipgi
-tàkart
-tànakt
+tÄ…kart
+tÄ…nakt
 tarytum
 tarsi
 tenlink
-treèiàkart
-treèiàsyk
-treèiukart
+treÄiÄ…kart
+treÄiÄ…syk
+treÄiukart
 triskart
 trissyk
-tuètuoj
-tuètuojau
+tuÄtuoj
+tuÄtuojau
 tuokart
 tuolaik
 tuomet
 tuosyk
-uşpernai
-uşporyt
-uştai
-uştat
-uşuşvakar
-uşvakar
-uşvis
+uÅ¾pernai
+uÅ¾poryt
+uÅ¾tai
+uÅ¾tat
+uÅ¾uÅ¾vakar
+uÅ¾vakar
+uÅ¾vis
 vakarnakt
-vëlgi
-vienàkart
-vienàsyk
+vÄ—lgi
+vienÄ…kart
+vienÄ…syk
 vienkart
 visgi
 visuomet
-şûtbût
+Å¾Å«tbÅ«t
 
 
 # prielinksniai
 anot
 ant
 atseit
-aukğèiau
+aukÅ¡Äiau
 be
-dëka
-dël
-dëlei
+dÄ—ka
+dÄ—l
+dÄ—lei
 greta
-iğ
+iÅ¡
 link
 netoli
 nuo
@@ -700,28 +700,28 @@ pirmiau
 pirm
 prie
 pusiau
-ğalia
+Å¡alia
 tarp
 toliau
-şemiau
+Å¾emiau
 viduj
 vidury
 vietoj
-uşuot
-virğ
-virğum
-virğuj
-ástrişai
-ákypai
+uÅ¾uot
+virÅ¡
+virÅ¡um
+virÅ¡uj
+Ä¯striÅ¾ai
+Ä¯kypai
 kiaurai
-skradşiai
+skradÅ¾iai
 abipus
 anapus
-ğiapus
+Å¡iapus
 abigaliai
 apie
 aplink
-á
+Ä¯
 pagal
 palei
 paeiliui
@@ -729,43 +729,43 @@ pakeliui
 palaipsniui
 tuojau
 
-#iğ paskos
+#iÅ¡ paskos
 paskos
 paskui
 paskum
 per
-prieğ
-prieğais
+prieÅ¡
+prieÅ¡ais
 pro
 su
 sulig
 ties
-uş
+uÅ¾
 
-# dalelytës
+# dalelytÄ—s
 ai
 oi
 et
 beveik
-bemaş
-daugmaş
-maşdaug
+bemaÅ¾
+daugmaÅ¾
+maÅ¾daug
 kone
 deja
 ech
 irgi
-maşne
+maÅ¾ne
 mat
 dar
 dargi
 beje
 pat
-vël
-vëlgi
+vÄ—l
+vÄ—lgi
 vis
 visgi
 bent
-ypaè
+ypaÄ
 itin
 net
 netgi
@@ -773,12 +773,12 @@ nagi
 vien
 ana
 antai
-ğtai
-ğit
+Å¡tai
+Å¡it
 va
 ne
 nebe
-në
+nÄ—
 nei
 taip
 negi
@@ -788,22 +788,22 @@ taipogi
 argi
 gal
 galgi
-galbût
-kaşin
+galbÅ«t
+kaÅ¾in
 rasi
-turbût
+turbÅ«t
 tikriausiai
 neva
 lai
-ğe
+Å¡e
 te
 na
 juk
 vai
 tiesiog
-staèiai
-iğvis
-uşvis
+staÄiai
+iÅ¡vis
+uÅ¾vis
 anaiptol
 gan
 gana/N
@@ -814,18 +814,18 @@ kaipgi
 kurgi
 regis
 
-# skaitvardşiai
+# skaitvardÅ¾iai
 vienas/BN
 vieneri/H
 du
 dvi
-dviejø
+dviejÅ³
 dviem
 dviems
 dviejuose
 dviejose
 dveji
-dvejø
+dvejÅ³
 dvejiems
 dvejus
 dvejais
@@ -836,7 +836,7 @@ dvejas
 dvejomis
 dvejose
 trys
-trijø
+trijÅ³
 trims
 tris
 trimis
@@ -847,39 +847,39 @@ treji
 trejiems
 trejais
 trejus
-trejø
+trejÅ³
 keturi/H
 ketveri/H
 penki/H
 penkeri/H
-ğeği/H
-ğeğeri/H
+Å¡eÅ¡i/H
+Å¡eÅ¡eri/H
 septyni/H
 septyneri/H
-ağtuoni/H
-ağtuoneri/H
+aÅ¡tuoni/H
+aÅ¡tuoneri/H
 devyni/H
 devyneri/H
-değimt/H
+deÅ¡imt/H
 vienuolika/H
 dvylika/H
 trylika/H
 keturiolika/H
 penkiolika/H
-ğeğiolika/H
+Å¡eÅ¡iolika/H
 septyniolika/H
-ağtuoniolika/H
+aÅ¡tuoniolika/H
 devyniolika/H
-dvideğimt/H
-trisdeğimt/H
-keturiasdeğimt/H
-penkiasdeğimt/H
-ğeğiasdeğimt/H
-septyniasdeğimt/H
-ağtuoniasdeğimt/H
-devyniasdeğimt/H
-ğimtas/D
-tûkstantis/D
+dvideÅ¡imt/H
+trisdeÅ¡imt/H
+keturiasdeÅ¡imt/H
+penkiasdeÅ¡imt/H
+Å¡eÅ¡iasdeÅ¡imt/H
+septyniasdeÅ¡imt/H
+aÅ¡tuoniasdeÅ¡imt/H
+devyniasdeÅ¡imt/H
+Å¡imtas/D
+tÅ«kstantis/D
 milijonas/D
 milijardas/D
 bilijonas/D
@@ -895,82 +895,82 @@ ketvertas/D
 ketvertukas/D
 penketas/D
 penketukas/D
-ğeğetas/D
-ğeğetukas/D
+Å¡eÅ¡etas/D
+Å¡eÅ¡etukas/D
 septynetas/D
 septynetukas/D
-ağtuonetas/D
-ağtuonetukas/D
+aÅ¡tuonetas/D
+aÅ¡tuonetukas/D
 devynetas/D
 devynetukas/D
 pirmas/BQN
 antras/H
-treèias/H
-treèdalis/D
+treÄias/H
+treÄdalis/D
 ketvirtas/H
 penktas/H
-ğeğtas/H
+Å¡eÅ¡tas/H
 septintas/H
-ağtuntas/H
+aÅ¡tuntas/H
 devintas/H
-değimtas/H
+deÅ¡imtas/H
 vienuoliktas/H
 dvyliktas/H
 tryliktas/H
 keturioliktas/H
 penkioliktas/H
-ğeğioliktas/H
+Å¡eÅ¡ioliktas/H
 septynioliktas/H
-ağtuonioliktas/H
+aÅ¡tuonioliktas/H
 devynioliktas/H
-dvideğimtas/H
-trisdeğimtas/H
-keturiasdeğimtas/H
-penkiasdeğimtas/H
-ğeğiasdeğimtas/H
-septyniasdeğimtas/H
-ağtuoniasdeğimtas/H
-devyniasdeğimtas/H
-ğimtas/H
-duğimtas/H
-trisğimtas/H
-keturiağimtas/H
-penkiağimtas/H
-ğeğiağimtas/H
-septyniağimtas/H
-ağtuoniağimtas/H
-devyniağimtas/H
-tûkstantas/H
-dutûkstantas/H
-tritûkstantas/H
-keturiatûkstantas/H
-penkiatûkstantas/H
-ğeğiatûkstantas/H
-septyniatûkstantas/H
-ağtuoniatûkstantas/H
-devyniatûkstantas/H
-değimttûkstantas/H
-dvideğimttûkstantas/H
-trisdeğimttûkstantas/H
-keturiasdeğimttûkstantas/H
-penkiasdeğimttûkstantas/H
-ğeğiasdeğimttûkstantas/H
-septyniasdeğimttûkstantas/H
-ağtuoniasdeğimttûkstantas/H
-devyniasdeğimttûkstantas/H
+dvideÅ¡imtas/H
+trisdeÅ¡imtas/H
+keturiasdeÅ¡imtas/H
+penkiasdeÅ¡imtas/H
+Å¡eÅ¡iasdeÅ¡imtas/H
+septyniasdeÅ¡imtas/H
+aÅ¡tuoniasdeÅ¡imtas/H
+devyniasdeÅ¡imtas/H
+Å¡imtas/H
+duÅ¡imtas/H
+trisÅ¡imtas/H
+keturiaÅ¡imtas/H
+penkiaÅ¡imtas/H
+Å¡eÅ¡iaÅ¡imtas/H
+septyniaÅ¡imtas/H
+aÅ¡tuoniaÅ¡imtas/H
+devyniaÅ¡imtas/H
+tÅ«kstantas/H
+dutÅ«kstantas/H
+tritÅ«kstantas/H
+keturiatÅ«kstantas/H
+penkiatÅ«kstantas/H
+Å¡eÅ¡iatÅ«kstantas/H
+septyniatÅ«kstantas/H
+aÅ¡tuoniatÅ«kstantas/H
+devyniatÅ«kstantas/H
+deÅ¡imttÅ«kstantas/H
+dvideÅ¡imttÅ«kstantas/H
+trisdeÅ¡imttÅ«kstantas/H
+keturiasdeÅ¡imttÅ«kstantas/H
+penkiasdeÅ¡imttÅ«kstantas/H
+Å¡eÅ¡iasdeÅ¡imttÅ«kstantas/H
+septyniasdeÅ¡imttÅ«kstantas/H
+aÅ¡tuoniasdeÅ¡imttÅ«kstantas/H
+devyniasdeÅ¡imttÅ«kstantas/H
 milijoninis/BU
 milijardinis/BU
 dviese
 trise
 keturiese
 penkiese
-ğeğiese
+Å¡eÅ¡iese
 septyniese
-ağtuoniese
+aÅ¡tuoniese
 devyniese
 
 keleri/H
-keletà
+keletÄ…
 keletas
 keleto
 keletu
@@ -978,19 +978,19 @@ keli/H
 kelintas/H	# TODO: .aff sutrump. sktv. dgs. N. formos
 kelintiem
 kelintom
-kaşkelintas/H
-kaşkelintiem
-kaşkelintom
+kaÅ¾kelintas/H
+kaÅ¾kelintiem
+kaÅ¾kelintom
 
 viskas
 viskame
 viskam
 visko
 viskuo
-viskà
+viskÄ…
 
 
-# Keletas sutrumpinimø
+# Keletas sutrumpinimÅ³
 
 cm
 m
@@ -1010,7 +1010,7 @@ cl
 ml
 h
 
-# santrumpos iğ http://www.vlkk.lt/lt/article.poo/61
+# santrumpos iÅ¡ http://www.vlkk.lt/lt/article.poo/61
 a
 adv
 akad
@@ -1035,13 +1035,13 @@ chem
 d
 dail
 dek
-dëst
+dÄ—st
 dir
 dirig
 doc
 dr
 drp
-dğ
+dÅ¡
 E
 e
 egz
@@ -1050,7 +1050,7 @@ ekon
 el
 Em
 etc
-eş
+eÅ¾
 fak
 faks
 filol
@@ -1063,10 +1063,10 @@ gerb
 gim
 gyd
 gv
-ál
-Án
+Ä¯l
+Ä®n
 insp
-inş
+inÅ¾
 ir
 istor
 y
@@ -1075,7 +1075,7 @@ K
 k
 kand
 kat
-kyğ
+kyÅ¡
 kl
 kln
 kn
@@ -1118,14 +1118,14 @@ prof
 prok
 prot
 pss
-pğt
+pÅ¡t
 pvz
 r
 red
-rğ
+rÅ¡
 s
-ğ
-sàs
+Å¡
+sÄ…s
 sav
 saviv
 sekr
@@ -1134,7 +1134,7 @@ sk
 skg
 skyr
 skv
-ğnek
+Å¡nek
 sp
 spec
 sr
@@ -1146,139 +1146,139 @@ techn
 tel
 teol
 tir
-tûkst
-û
+tÅ«kst
+Å«
 up
 upl
 V
 vad
 ved
 vet
-virğ
+virÅ¡
 vyr
 vyresn
-vlsè
+vlsÄ
 Vt
 vtv
 vv
-ş
-şml
+Å¾
+Å¾ml
 zool
-şr
+Å¾r
 
 
 #
-# L.V.: v1.2.1 şodyno (ir apskritai) iğimtys:
-# -dis, -jis, -tis, -ys kokybiniø bûdvardşiø şodyne nëra arba tëra vienas/keli, 
-# todël remiantis prielaida (dabartinës lietuviø kalbos (ivpk) şodynas; 
-# *dauguma* lietuviğkø şodşiø jau yra surinkta, áskaitant ir retus 
-# bei minimas iğimtis), galima daryti pakankamai pagrástà iğvadà, kad ğiø 
-# şodşiø afiksø taisyklës yra netikslingos, neefektyvios -- tokiø şodşiø 
-# (iğimèiø), labai tikëtina, neatsiras ar jau tikrai nepadaugës iki 
-# keleto-keliolikos, o taisykles uşkomentavus hash failas sumaşëja gana 
-# şymiai ~350 kB (~7%), lt_LT.aff sumaşëja ~13 kB (~10%).
+# L.V.: v1.2.1 Å¾odyno (ir apskritai) iÅ¡imtys:
+# -dis, -jis, -tis, -ys kokybiniÅ³ bÅ«dvardÅ¾iÅ³ Å¾odyne nÄ—ra arba tÄ—ra vienas/keli, 
+# todÄ—l remiantis prielaida (dabartinÄ—s lietuviÅ³ kalbos (ivpk) Å¾odynas; 
+# *dauguma* lietuviÅ¡kÅ³ Å¾odÅ¾iÅ³ jau yra surinkta, Ä¯skaitant ir retus 
+# bei minimas iÅ¡imtis), galima daryti pakankamai pagrÄ¯stÄ… iÅ¡vadÄ…, kad Å¡iÅ³ 
+# Å¾odÅ¾iÅ³ afiksÅ³ taisyklÄ—s yra netikslingos, neefektyvios -- tokiÅ³ Å¾odÅ¾iÅ³ 
+# (iÅ¡imÄiÅ³), labai tikÄ—tina, neatsiras ar jau tikrai nepadaugÄ—s iki 
+# keleto-keliolikos, o taisykles uÅ¾komentavus hash failas sumaÅ¾Ä—ja gana 
+# Å¾ymiai ~350 kB (~7%), lt_LT.aff sumaÅ¾Ä—ja ~13 kB (~10%).
 #
-# Iğimèiø şodşiai: 'didis/QN', 'bergşdşias/QN', 'kairys/QN', 'değinys/QN' 
-# atitinkamai (alternatyviai) iğkaityti ir trûkstamos jø formos pridëtos á 
-# şodynà; 
+# IÅ¡imÄiÅ³ Å¾odÅ¾iai: 'didis/QN', 'bergÅ¾dÅ¾ias/QN', 'kairys/QN', 'deÅ¡inys/QN' 
+# atitinkamai (alternatyviai) iÅ¡kaityti ir trÅ«kstamos jÅ³ formos pridÄ—tos Ä¯ 
+# Å¾odynÄ…; 
 # 
-# Jei ateityje (atsiradus daugiau tokiø şodşiø) ğiø taisykliø darybos vistik 
-# prisireiktø, tai reikëtø pağalinti ğias komentaro şymas lietuviu.aff faile:
+# Jei ateityje (atsiradus daugiau tokiÅ³ Å¾odÅ¾iÅ³) Å¡iÅ³ taisykliÅ³ darybos vistik 
+# prisireiktÅ³, tai reikÄ—tÅ³ paÅ¡alinti Å¡ias komentaro Å¾ymas lietuviu.aff faile:
 #
-#	#~N0~      -is, -dis (v1.2.1 şodyno iğimtis yra şodis 'didis')
-# 	#~N1~	   -jis      (v1.2.1 şodyne nëra şodşiø)
-# 	#~N2~      -tis      (v1.2.1 şodyne nëra şodşiø)
-#   #~N3~      -ys       (v1.2.1 şodyne iğimtys: 'değinys', 'kairys')
-# 	#~N4~      -dşias    (v1.2.1 şodyno iğimtis yra şodis 'bergşdşias') 
+#	#~N0~      -is, -dis (v1.2.1 Å¾odyno iÅ¡imtis yra Å¾odis 'didis')
+# 	#~N1~	   -jis      (v1.2.1 Å¾odyne nÄ—ra Å¾odÅ¾iÅ³)
+# 	#~N2~      -tis      (v1.2.1 Å¾odyne nÄ—ra Å¾odÅ¾iÅ³)
+#   #~N3~      -ys       (v1.2.1 Å¾odyne iÅ¡imtys: 'deÅ¡inys', 'kairys')
+# 	#~N4~      -dÅ¾ias    (v1.2.1 Å¾odyno iÅ¡imtis yra Å¾odis 'bergÅ¾dÅ¾ias') 
 #
 
-# 'bergşdşiam' nelipdyti /Q; afiksø iğimtis. Şemiau daşnesnës trûkst. formos.
-bergşdesnis/BWN
-bergşdşiausias/BN
-bergşdumas/DN
-bergşdokas/BN
+# 'bergÅ¾dÅ¾iam' nelipdyti /Q; afiksÅ³ iÅ¡imtis. Å½emiau daÅ¾nesnÄ—s trÅ«kst. formos.
+bergÅ¾desnis/BWN
+bergÅ¾dÅ¾iausias/BN
+bergÅ¾dumas/DN
+bergÅ¾dokas/BN
 
 
-# iğimties bdv.: didelis, taèiau /D teisingai iğkaito mot. gim.
+# iÅ¡imties bdv.: didelis, taÄiau /D teisingai iÅ¡kaito mot. gim.
 didelis/BNW		
 
 
-# iğimties bdv.: kairys, değinys, didis; 
-# (beveik viskà ar daug kà iğkaito alt. formos)
+# iÅ¡imties bdv.: kairys, deÅ¡inys, didis; 
+# (beveik viskÄ… ar daug kÄ… iÅ¡kaito alt. formos)
 #didus/BQN
 didysis
-didájá
+didÄ¯jÄ¯
 
 dirbantysis
 
 kairus/BQN 
 kairys/DN
-kairë/DN
-kairájá/N
+kairÄ—/DN
+kairÄ¯jÄ¯/N
 kairysis/N
 
-değinas/BN 
-değinesnis/BWN
-değiniausias/BN
-değinys/DN
-değinë/DN
-değiniøjø/N
-değinájá/N
-değiniausiàjá/N
-değiniausiàjà/N
-değiniàjà/N
-değiniausiuoju/N
-değiniuoju/N
-değiniau/N
-değiniausiuosius/N
-değiniuosius/N
-değiniausiosios/N
-değiniosios/N
-değiniausiosioms/N
-değiniosioms/N
-değiniausiesiems/N
-değiniesiems/N
-değinysis/N
-değiniausiasis/N
-değiniausiosiomis/N
-değiniosiomis/N
-değiniausiaisiais/N
-değiniaisiais/N
-değiniausiàsias/N
-değiniàsias/N
-değiniausiojo/N
-değiniojo/N
-değiniausiajam/N
-değiniajam/N
-değiniam/N
-değiniausiojoj/N
-değiniojoj/N
-değinioj/N
-değiniausioji/N
-değinioji/N
-değiniausieji/N
-değinieji/N
-değiniausiajai/N
-değiniajai/N
-değiniausiuosiuose/N
-değiniuosiuose/N
-değiniausiosiose/N
-değiniosiose/N
-değiniausiajame/N
-değiniajame/N
-değiniame/N
-değiniausiojoje/N
-değiniojoje/N
-değiniàja/N
+deÅ¡inas/BN 
+deÅ¡inesnis/BWN
+deÅ¡iniausias/BN
+deÅ¡inys/DN
+deÅ¡inÄ—/DN
+deÅ¡iniÅ³jÅ³/N
+deÅ¡inÄ¯jÄ¯/N
+deÅ¡iniausiÄ…jÄ¯/N
+deÅ¡iniausiÄ…jÄ…/N
+deÅ¡iniÄ…jÄ…/N
+deÅ¡iniausiuoju/N
+deÅ¡iniuoju/N
+deÅ¡iniau/N
+deÅ¡iniausiuosius/N
+deÅ¡iniuosius/N
+deÅ¡iniausiosios/N
+deÅ¡iniosios/N
+deÅ¡iniausiosioms/N
+deÅ¡iniosioms/N
+deÅ¡iniausiesiems/N
+deÅ¡iniesiems/N
+deÅ¡inysis/N
+deÅ¡iniausiasis/N
+deÅ¡iniausiosiomis/N
+deÅ¡iniosiomis/N
+deÅ¡iniausiaisiais/N
+deÅ¡iniaisiais/N
+deÅ¡iniausiÄ…sias/N
+deÅ¡iniÄ…sias/N
+deÅ¡iniausiojo/N
+deÅ¡iniojo/N
+deÅ¡iniausiajam/N
+deÅ¡iniajam/N
+deÅ¡iniam/N
+deÅ¡iniausiojoj/N
+deÅ¡iniojoj/N
+deÅ¡inioj/N
+deÅ¡iniausioji/N
+deÅ¡inioji/N
+deÅ¡iniausieji/N
+deÅ¡inieji/N
+deÅ¡iniausiajai/N
+deÅ¡iniajai/N
+deÅ¡iniausiuosiuose/N
+deÅ¡iniuosiuose/N
+deÅ¡iniausiosiose/N
+deÅ¡iniosiose/N
+deÅ¡iniausiajame/N
+deÅ¡iniajame/N
+deÅ¡iniame/N
+deÅ¡iniausiojoje/N
+deÅ¡iniojoje/N
+deÅ¡iniÄ…ja/N
 
 paskutinysis/N
 paskutiniojo/N
 paskutiniajam/N
-paskutinájá/N
+paskutinÄ¯jÄ¯/N
 paskutiniuoju/N
 paskutiniajame/N
 paskutinieji/N
-paskutiniøjø/N
+paskutiniÅ³jÅ³/N
 paskutiniesiems/N
 paskutiniuosius/N
 paskutiniaisiais/N
@@ -1286,12 +1286,12 @@ paskutiniuosiuose/N
 paskutinioji/N
 paskutiniosios/N
 paskutiniajai/N
-paskutiniàjà/N
-paskutiniàja/N
+paskutiniÄ…jÄ…/N
+paskutiniÄ…ja/N
 paskutiniojoj/N
 paskutiniojoje/N
 paskutiniosioms/N
-paskutiniàsias/N
+paskutiniÄ…sias/N
 paskutiniosiomis/N
 paskutiniosiose/N
 
@@ -1299,46 +1299,46 @@ paskutiniosiose/N
 
 
 ##############################################################################
-# L.V.: keletas daiktavardşiø iğimèiø. Iğkaityta èia, kad nereikëtø afiksø 
-# taisyklëmis kaityti pavieniø, retø şodşiø; netaupu, netikslinga
+# L.V.: keletas daiktavardÅ¾iÅ³ iÅ¡imÄiÅ³. IÅ¡kaityta Äia, kad nereikÄ—tÅ³ afiksÅ³ 
+# taisyklÄ—mis kaityti pavieniÅ³, retÅ³ Å¾odÅ¾iÅ³; netaupu, netikslinga
 #
 #
-mënuo
-ğuo
-ğunø
-ğuná
-ğuny
-ğuniu
-ğunys
-ğuns
-ğunis
-ğunimis
-ğuniui
-ğunimi
-ğunyse
-ğunyje
-ğunie
+mÄ—nuo
+Å¡uo
+Å¡unÅ³
+Å¡unÄ¯
+Å¡uny
+Å¡uniu
+Å¡unys
+Å¡uns
+Å¡unis
+Å¡unimis
+Å¡uniui
+Å¡unimi
+Å¡unyse
+Å¡unyje
+Å¡unie
 
 
 ##############################################################################
 # 
 # L.V.: https://blueprints.launchpad.net/ispell-lt/+spec/verb2adjective
-# subûdvardëjusios veiksmaşodşiø iğ lietuviu.ivpk formos (bûdvardşiai);
-# afiksø esamojo laiko (/E) taisyklëse atsisakyta bûdvardşiø darybos, nes
-# ne visi (*maşuma* -- iğ ~20 tûkst. tik ~ 150) veiksmaşodşiai bûdvardëja, tad 
+# subÅ«dvardÄ—jusios veiksmaÅ¾odÅ¾iÅ³ iÅ¡ lietuviu.ivpk formos (bÅ«dvardÅ¾iai);
+# afiksÅ³ esamojo laiko (/E) taisyklÄ—se atsisakyta bÅ«dvardÅ¾iÅ³ darybos, nes
+# ne visi (*maÅ¾uma* -- iÅ¡ ~20 tÅ«kst. tik ~ 150) veiksmaÅ¾odÅ¾iai bÅ«dvardÄ—ja, tad 
 # tokia daryba yra netikslinga (kenksminga), nes prigeneruoja labai daug 
-# neteisingø formø.
-# Pastebëtina, kad net ir ğie (~150) bûdvardşiai (nemaşa jø dalis) vargiai gali 
-# bûti (vartojami kaip) kokybiniai, nors morfolema ir mano kitaip. Dël ğios 
-# prieşasties buvo pasiremta tekstynu; kriterijus -- trys daşniausi gramatiniai 
-# linksniai (vardininkas, kilmininkas, galininkas), bent du iğ jø.
+# neteisingÅ³ formÅ³.
+# PastebÄ—tina, kad net ir Å¡ie (~150) bÅ«dvardÅ¾iai (nemaÅ¾a jÅ³ dalis) vargiai gali 
+# bÅ«ti (vartojami kaip) kokybiniai, nors morfolema ir mano kitaip. DÄ—l Å¡ios 
+# prieÅ¾asties buvo pasiremta tekstynu; kriterijus -- trys daÅ¾niausi gramatiniai 
+# linksniai (vardininkas, kilmininkas, galininkas), bent du iÅ¡ jÅ³.
 #
-apèiuopiamas/BQN
-geidşiamas/BQN
+apÄiuopiamas/BQN
+geidÅ¾iamas/BQN
 juntamas/BQN
 mylimas/BQN
 neigiamas/BQN
-pakenèiamas/BQN
+pakenÄiamas/BQN
 pastebimas/BQN
 patikimas/BQN
 prieinamas/BQN
@@ -1347,10 +1347,10 @@ sukalbamas/BQN
 suprantamas/BQN
 teigiamas/BQN
 tinkamas/BQN
-ámanomas/BQN
-átikimas/BQN
-átikinamas/BQN
-şinomas/BQN
+Ä¯manomas/BQN
+Ä¯tikimas/BQN
+Ä¯tikinamas/BQN
+Å¾inomas/BQN
 
 
 
