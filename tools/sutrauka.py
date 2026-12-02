@@ -33,7 +33,7 @@ enc = "UTF-8"
 loc = "lt_LT" + "." + enc
 
 # Windows setlocale() nepriima POSIX lokalės
-if os.name is "nt":
+if os.name == "nt":
     loc = "Lithuanian"
 
 _setlocale_failed = False
@@ -44,7 +44,7 @@ except:
     sys.stderr.write(
         "Could not set locale '%s', default: '%s'. "
         "Won't be able to sort dictionary words correctly.\n"
-        % (loc, locale.getdefaultlocale()))
+        % (loc, locale.getlocale()))
 
 # Nuo v2.4 set tipai built-in, o sets modulis deprecated nuo v2.6
 if sys.version_info < (2, 4):

@@ -16,13 +16,13 @@ Paleidimas:
 
 import sys
 import os
-from popen2 import popen2
+from subprocess import Popen, PIPE
 
 def entry(prompt, default=None):
     """Input"""
     if default:
         prompt = "%s [%s]> " % (prompt, default)
-    result = raw_input(prompt)
+    result = input(prompt)
     result.strip()
     if not result:
         return default
@@ -32,7 +32,7 @@ def entry(prompt, default=None):
 def binary(prompt, default=False):
     """Klausimas, į kurį atsakymas yra taip arba ne"""
     default_str = default and "taip" or "ne"
-    result = raw_input("%s [%s]> " % (prompt, default_str))
+    result = input("%s [%s]> " % (prompt, default_str))
     result.strip()
     if not result:
         return default
@@ -45,7 +45,7 @@ def multi(prompt, *args):
     prompt = "%s (%s)> " % (prompt,
                             ", ".join(["[%s]%s" % (choice[0], choice[1:])
                                        for choice in args]))
-    result = raw_input(prompt)
+    result = input(prompt)
     result.strip()
     if result:
         return result[0]
@@ -73,7 +73,7 @@ def daiktavardis(zodis):
         elif binary("%s, %sų" % (zodis, zodis[:-2])):
             return  "%s/MK" % zodis
         else:
-            print "Vadinasi, %s, %sių" % (zodis, minkst(zodis[:-2]))
+            print("Vadinasi, %s, %sių" % (zodis, minkst(zodis[:-2])))
             return  "%s/MI" % zodis
     elif zodis.endswith("uo"):
         if binary("Ar tai vyriškos giminės daiktavardis?"):
@@ -112,7 +112,7 @@ priesdeliai = {
     }
 
 def veiksmazodis(inf, es=None, but=None):
-    print "Bendratis: %s" % inf
+    print("Bendratis: %s" % inf)
     if es is None:
         es = entry("Esamasis laikas (ką daro?)> ")
     if but is None:
@@ -121,13 +121,13 @@ def veiksmazodis(inf, es=None, but=None):
     inf_flag = "T"
     es_flag = "E"
 
-    # Gyti, gija, gijo, gis
+    # Gyti, gyja, gijo, gis; U pridedama prie T (žr. lietuviu.aff, flag *U)
     if inf[-3] == "y" and es[-3] == "y" and but[-3] == "i":
-        inf_flag = "U"
+        inf_flag = "TU"
 
     # Pūti, pūva, puvo, pus
     if inf[:-2].endswith("ū") and es[:-2].endswith("ū") and but[-3] == "u":
-        inf_flag = "U"
+        inf_flag = "TU"
 
     if inf.endswith("yti"):
         but_flag = "Y"
@@ -180,16 +180,18 @@ def budvardis(zodis):
 
 def prideti(failas, zodis):
     """Prideda žodį į failą"""
-    f = open(failas, "a")
+    f = open(failas, "a", encoding="utf-8", newline="\n")
     f.write(zodis)
     f.write("\n")
     f.close()
 
 def patikrinti(zodis):
-    child_out, child_in = popen2("ispell -d ./lietuviu -l")
-    child_in.write(zodis)
-    child_in.close()
-    rez = child_out.read()
+    proc = Popen(["ispell", "-d", "./lietuviu", "-l"],
+                 stdin=PIPE, stdout=PIPE, encoding="utf-8")
+    rez, _ = proc.communicate(zodis)
+    # be šio patikrinimo neįkeltas žodynas atrodytų kaip „žodis jau yra žodyne“
+    if proc.returncode != 0:
+        sys.exit("ispell klaida (ar sukompiliuotas lietuviu.hash?)")
     return (len(rez) == 0)
 
 def ispell_yra():
@@ -206,10 +208,10 @@ def gauti_zodi(file=None):
         if not zodis:
             continue
         if patikrinti(zodis):
-            print "*** %s jau yra žodyne" % zodis
+            print("*** %s jau yra žodyne" % zodis)
         else:
             break
-    print ">>> %s " % line
+    print(">>> %s " % line)
     pataisymas = entry("[%s] >" % zodis)
     if pataisymas:
         zodis = pataisymas
@@ -227,9 +229,9 @@ def find_ispell_home():
         os.chdir(os.path.join("..", "ispell-lt"))
         return
     else:
-        print "Nerandu ispell direktorijos -- " \
-              "nustatykite ISPELLLT aplinkos kintamąjį į direktoriją,\n" \
-              "kurioje yra lietuviu.dict ir kiti ispell failai."
+        print("Nerandu ispell direktorijos -- "
+              "nustatykite ISPELLLT aplinkos kintamąjį į direktoriją,\n"
+              "kurioje yra lietuviu.dict ir kiti ispell failai.")
         sys.exit(1)
 
 
@@ -245,7 +247,7 @@ def main(*args):
         if arg == '-m':
             maintainer_mode = True
         else:
-            infile = open(arg)
+            infile = open(arg, encoding="utf-8")
             break
     try:
         if os.getenv("HOME"):
@@ -253,7 +255,7 @@ def main(*args):
         while True:
             zodis = gauti_zodi(infile)
             if turim_ispell and patikrinti(zodis):
-                print "Beje, '%s' jau yra žodyne." % zodis
+                print("Beje, '%s' jau yra žodyne." % zodis)
             dalis = multi("Kokia tai kalbos dalis?\n",
                           "veiksmažodis", "daiktavardis",
                           "budvardis", "nekaitoma")
@@ -272,17 +274,20 @@ def main(*args):
             try:
                 dorokle, failas = dalys[dalis]
                 irasas = dorokle(zodis)
-                print "Dedam į %s:" % failas
-                print irasas
+                print("Dedam į %s:" % failas)
+                print(irasas)
                 prideti(failas, irasas)
                 if privatus:
                     prideti(privatus, irasas)
-                print "Pridėta."
+                print("Pridėta.")
             except KeyError:
-                print "Kas kas?"
+                print("Kas kas?")
     except (EOFError, KeyboardInterrupt):
-        print
+        print()
         return
 
 if __name__ == "__main__":
+    # Windows'e nukreipta išvestis kitaip būtų cp1252, kuri neturi lietuviškų raidžių
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     main(*sys.argv)
