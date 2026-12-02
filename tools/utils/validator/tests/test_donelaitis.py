@@ -1,10 +1,12 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Testai VDU KLC žodyno interfeisui.
 
 $Id: test_donelaitis.py,v 1.1 2003/06/11 10:06:48 alga Exp $
 """
 
+import os
+import shutil
 import unittest
 
 class TestCorpusWord(unittest.TestCase):
@@ -31,8 +33,8 @@ class TestCorpusWord(unittest.TestCase):
 
         result = (('aaa', 'bbb', 'ccc'), ('ddd', 'eee', 'fff'))
 
-        self.assertEquals(parseTable(table), result)
-        self.assertEquals(parseTable("foo"), ())
+        self.assertEqual(parseTable(table), result)
+        self.assertEqual(parseTable("foo"), ())
 
     def test_fetch(self):
         from donelaitis import CorpusWord
@@ -62,9 +64,9 @@ class TestCorpusWord(unittest.TestCase):
     def test_totalMatches(self):
         from donelaitis import CorpusWord
         c = CorpusWord("mama", prefetch=False)
-        c.data = (('grožinėj', '12', '1234', '12345'),
-                  ('publicistinėj', '13', '1234', '12345'),
-                  ('viso', '', '1234', '12345'))
+        c.data = (('Grožinė literatūra', '15765554', 'mama', '12', '1234'),
+                  ('Publicistika', '86497837', 'mama', '13', '1234'),
+                  ('', '102263391', 'mama', '25', '2468'))
         self.assertEqual(c.totalMatches(), 25)
 
 
@@ -97,6 +99,9 @@ class TestIspell(unittest.TestCase):
         self.assertEqual(word, "kažkada")
         self.assertEqual(flags, "")
 
+    @unittest.skipUnless(shutil.which("ispell") and
+                         os.path.exists(os.environ.get("DICTIONARY", "") + ".hash"),
+                         "reikia ispell ir sukompiliuoto lietuviu.hash (make)")
     def test_expand(self):
         from ispell import expand
 

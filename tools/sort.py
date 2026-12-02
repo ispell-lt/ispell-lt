@@ -20,7 +20,7 @@ Options:
 import os, sys
 import fileinput
 import getopt
-from locale import setlocale, getdefaultlocale, LC_COLLATE, strxfrm
+from locale import setlocale, LC_COLLATE, strxfrm
 
 
 # sets modulis paseno ir nuo v2.6+ sistemoje (built-in) jį keičia
@@ -38,9 +38,8 @@ def _set(arg=''):
 
 
 def usage():
-	print \
-"""
-Usage: 
+    print("""
+Usage:
 	sort.py [-h,--help] [-s,--strip] [-u,--unique] file|STDIN
 
 Options:
@@ -48,7 +47,7 @@ Options:
         -c, --clean     Clean/strip all comments (#);
         -s, --smart     Smart sort (inc. commented words);
         -u, --unique    Remove duplicate lines.
-"""
+""")
 
 
 
@@ -68,24 +67,24 @@ smart_sort = 0
 
 for opt, arg in opts:
 	if opt in ("-h", "--help"):
-            usage()                     
-            sys.exit(2)
+		usage()
+		sys.exit(2)
 
+	if opt in ("-c", "--clean"):
+		strip_comments = 1
 
-        if opt in ("-c", "--clean"):
-            strip_comments = 1
+	if opt in ("-s", "--smart"):
+		smart_sort = 1
 
-        if opt in ("-s", "--smart"):
-            smart_sort = 1
-
-        if opt in ("-u", "--unique"):
-            unique_lines = 1
+	if opt in ("-u", "--unique"):
+		unique_lines = 1
 
 
 
 # win lokalės atpažinimo/nustatymo problemos...
-locale = getdefaultlocale()
-if os.name is "nt":
+# tuščia eilutė -- lokalė imama iš aplinkos (LC_ALL, LC_COLLATE, LANG)
+locale = ""
+if os.name == "nt":
 	locale = "Lithuanian"
 
 try:
@@ -104,54 +103,55 @@ def _tsmart(s):
 
 def sort(lines):
 	words = []
-	uset = _set()	    	
+	uset = _set()
 
 	for line in lines:
-	        line = line.strip()
+		line = line.strip()
 
 		if (smart_sort or strip_comments):
-		        lwords = line.split("#")
+			lwords = line.split("#")
 			word1 = lwords[0].strip()
 			if len(lwords) >= 2:
-				word2 = lwords[1]  
-			else: 
+				word2 = lwords[1]
+			else:
 				word2 = None
-		
 
 			if not word1:
 				if (smart_sort and word2):
 					# XXX prielaida:
-					# po komentaro tarpas; tai komentarų 
-					# bloko (ar šiaip) komentaras, bet ne 
+					# po komentaro tarpas; tai komentarų
+					# bloko (ar šiaip) komentaras, bet ne
 					# užkomentuotas _žodyno_ žodis.
 					if word2.startswith((" ", "\t")):
-						if strip_comments: continue
+						if strip_comments:
+							continue
+				else:
+					continue
 
-				else: continue				
+			else:
+				if strip_comments:
+					line = word1
 
-			else: 
-				if strip_comments: line = word1
-
-
-                       
 		if unique_lines:
-			if line not in uset: 
+			if line not in uset:
 				words.append(line)
 			uset.add(line)
 		else:
-			words.append(line)			
-	
-	
+			words.append(line)
+
 	if smart_sort:
 		words.sort(key=_tsmart)
 	else:
 		words.sort(key=strxfrm)
-	
 
-	for line in words: 
-		print line
+	for line in words:
+		print(line)
 
 
 
 if __name__ == "__main__":
-    sort(fileinput.input(rargs))
+    # žodynai yra UTF-8, nepriklausomai nuo lokalės (Windows: cp1257)
+    import io
+    sys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n")
+    sort(fileinput.input(rargs, openhook=fileinput.hook_encoded("utf-8")))
