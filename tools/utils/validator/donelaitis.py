@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Priemonës şodşiø ieğkoti VDU KLC tekstyne per webiná interfeisà.
+PriemonÄ—s Å¾odÅ¾iÅ³ ieÅ¡koti VDU KLC tekstyne per webinÄ¯ interfeisÄ….
 
 $Id: donelaitis.py,v 1.1 2003/06/11 10:06:48 alga Exp $
 """
@@ -42,13 +42,13 @@ class CorpusWord:
             self.fetch()
 
     def fetch(self):
-        """Atsisiunèia ir iğlukğtena tekstyno duomenis"""
+        """AtsisiunÄia ir iÅ¡lukÅ¡tena tekstyno duomenis"""
         if self.html is None:
             self.html = urllib.urlopen(self.url % self.word).read()
         self.data = parseTable(self.html)
 
     def totalMatches(self):
-        """Gràşina kiek viso şodşio pasirodymø yra tekstyne"""
+        """GrÄ…Å¾ina kiek viso Å¾odÅ¾io pasirodymÅ³ yra tekstyne"""
         result = 0
         for row in self.data:
             try:
@@ -59,8 +59,8 @@ class CorpusWord:
 
 
 def sortWords(dict=None, all_forms=False):
-    """Visus şodşius iğ şodyno ieğkom tekstyne ir spausdinam su
-    pasitaikymø daşniais."""
+    """Visus Å¾odÅ¾ius iÅ¡ Å¾odyno ieÅ¡kom tekstyne ir spausdinam su
+    pasitaikymÅ³ daÅ¾niais."""
 
     # XXX: Unit tests!
 

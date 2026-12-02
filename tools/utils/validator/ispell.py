@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Priemonës kreiptis á ispell şodynà.
+PriemonÄ—s kreiptis Ä¯ ispell Å¾odynÄ….
 
 $Id: ispell.py,v 1.1 2003/06/11 10:06:48 alga Exp $
 """
@@ -20,7 +20,7 @@ def splitEntry(line):
     return line, ""
 
 def expand(line):
-    """Gràşina surûğiuotà sàrağà şodşiø, á kuriuos iğsiskleidşia eilutë"""
+    """GrÄ…Å¾ina surÅ«Å¡iuotÄ… sÄ…raÅ¡Ä… Å¾odÅ¾iÅ³, Ä¯ kuriuos iÅ¡siskleidÅ¾ia eilutÄ—"""
 
     input, output = os.popen2("ispell -e")
     #import pdb; pdb.set_trace()

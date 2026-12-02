@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# -*- coding: iso-8859-13 -*-
+# -*- coding: utf-8 -*-
 #
-# Autorius: Laimonas Vëbra, 2010
+# Autorius: Laimonas VÄ—bra, 2010
 #
 """
-sort.py -- surikiuoja (pagal lokalæ) failo arba STDIN eilutes/şodşius.
-Moka iğvalyti komentarus, pağalinti besikartojanèias eilutes, "gudriai" 
-rikiuoti, t.y. atsişvelgti á tam tikrà failo struktûrà (kol kas moka 
-rikiuoti uşkomentuotuos şodşius, ignoruojant komentarà)
+sort.py -- surikiuoja (pagal lokalÄ™) failo arba STDIN eilutes/Å¾odÅ¾ius.
+Moka iÅ¡valyti komentarus, paÅ¡alinti besikartojanÄias eilutes, "gudriai" 
+rikiuoti, t.y. atsiÅ¾velgti Ä¯ tam tikrÄ… failo struktÅ«rÄ… (kol kas moka 
+rikiuoti uÅ¾komentuotuos Å¾odÅ¾ius, ignoruojant komentarÄ…)
 
 Usage: 
 	./sort.py [options] file > sorted
@@ -23,8 +23,8 @@ import getopt
 from locale import setlocale, getdefaultlocale, LC_COLLATE, strxfrm
 
 
-# sets modulis paseno ir nuo v2.6+ sistemoje (built-in) já keièia
-# set/frozenset tipai; importuojant pasenusá -- áspëjama (warning).
+# sets modulis paseno ir nuo v2.6+ sistemoje (built-in) jÄ¯ keiÄia
+# set/frozenset tipai; importuojant pasenusÄ¯ -- Ä¯spÄ—jama (warning).
 if sys.version_info < (2, 6):
     from sets import Set
 
@@ -83,7 +83,7 @@ for opt, arg in opts:
 
 
 
-# win lokalës atpaşinimo/nustatymo problemos...
+# win lokalÄ—s atpaÅ¾inimo/nustatymo problemos...
 locale = getdefaultlocale()
 if os.name is "nt":
 	locale = "Lithuanian"
@@ -96,7 +96,7 @@ except:
 
 def _tsmart(s):
 	""" Smart (custom) transfrom; strxfrm() """
-	# Ignoruojame komentaro simbolá ir rikiuojame pagal şodá uş jo
+	# Ignoruojame komentaro simbolÄ¯ ir rikiuojame pagal Å¾odÄ¯ uÅ¾ jo
 	if s.startswith("#"): s = s[1:]
 	return strxfrm(s)
 		
@@ -121,9 +121,9 @@ def sort(lines):
 			if not word1:
 				if (smart_sort and word2):
 					# XXX prielaida:
-					# po komentaro tarpas; tai komentarø 
-					# bloko (ar ğiaip) komentaras, bet ne 
-					# uşkomentuotas _şodyno_ şodis.
+					# po komentaro tarpas; tai komentarÅ³ 
+					# bloko (ar Å¡iaip) komentaras, bet ne 
+					# uÅ¾komentuotas _Å¾odyno_ Å¾odis.
 					if word2.startswith((" ", "\t")):
 						if strip_comments: continue
 
