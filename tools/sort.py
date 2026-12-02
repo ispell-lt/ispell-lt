@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# -*- coding: iso-8859-13 -*-
+# -*- coding: utf-8 -*-
 #
-# Autorius: Laimonas Vëbra, 2010
+# Autorius: Laimonas VÄ—bra, 2010
 #
 """
-sort.py -- surikiuoja (pagal lokalæ) failo arba STDIN eilutes/şodşius.
-Moka iğvalyti komentarus, pağalinti besikartojanèias eilutes, "gudriai" 
-rikiuoti, t.y. atsişvelgti á tam tikrà failo struktûrà (kol kas moka 
-rikiuoti uşkomentuotuos şodşius, ignoruojant komentarà)
+sort.py -- surikiuoja (pagal lokalÄ™) failo arba STDIN eilutes/Å¾odÅ¾ius.
+Moka iÅ¡valyti komentarus, paÅ¡alinti besikartojanÄias eilutes, "gudriai" 
+rikiuoti, t.y. atsiÅ¾velgti Ä¯ tam tikrÄ… failo struktÅ«rÄ… (kol kas moka 
+rikiuoti uÅ¾komentuotuos Å¾odÅ¾ius, ignoruojant komentarÄ…)
 
 Usage: 
 	./sort.py [options] file > sorted
@@ -20,11 +20,11 @@ Options:
 import os, sys
 import fileinput
 import getopt
-from locale import setlocale, getdefaultlocale, LC_COLLATE, strxfrm
+from locale import setlocale, LC_COLLATE, strxfrm
 
 
-# sets modulis paseno ir nuo v2.6+ sistemoje (built-in) já keièia
-# set/frozenset tipai; importuojant pasenusá -- áspëjama (warning).
+# sets modulis paseno ir nuo v2.6+ sistemoje (built-in) jÄ¯ keiÄia
+# set/frozenset tipai; importuojant pasenusÄ¯ -- Ä¯spÄ—jama (warning).
 if sys.version_info < (2, 6):
     from sets import Set
 
@@ -38,9 +38,8 @@ def _set(arg=''):
 
 
 def usage():
-	print \
-"""
-Usage: 
+    print("""
+Usage:
 	sort.py [-h,--help] [-s,--strip] [-u,--unique] file|STDIN
 
 Options:
@@ -48,7 +47,7 @@ Options:
         -c, --clean     Clean/strip all comments (#);
         -s, --smart     Smart sort (inc. commented words);
         -u, --unique    Remove duplicate lines.
-"""
+""")
 
 
 
@@ -68,24 +67,24 @@ smart_sort = 0
 
 for opt, arg in opts:
 	if opt in ("-h", "--help"):
-            usage()                     
-            sys.exit(2)
+		usage()
+		sys.exit(2)
+
+	if opt in ("-c", "--clean"):
+		strip_comments = 1
+
+	if opt in ("-s", "--smart"):
+		smart_sort = 1
+
+	if opt in ("-u", "--unique"):
+		unique_lines = 1
 
 
-        if opt in ("-c", "--clean"):
-            strip_comments = 1
 
-        if opt in ("-s", "--smart"):
-            smart_sort = 1
-
-        if opt in ("-u", "--unique"):
-            unique_lines = 1
-
-
-
-# win lokalës atpaşinimo/nustatymo problemos...
-locale = getdefaultlocale()
-if os.name is "nt":
+# win lokalÄ—s atpaÅ¾inimo/nustatymo problemos...
+# tuÅ¡Äia eilutÄ— -- lokalÄ— imama iÅ¡ aplinkos (LC_ALL, LC_COLLATE, LANG)
+locale = ""
+if os.name == "nt":
 	locale = "Lithuanian"
 
 try:
@@ -96,7 +95,7 @@ except:
 
 def _tsmart(s):
 	""" Smart (custom) transfrom; strxfrm() """
-	# Ignoruojame komentaro simbolá ir rikiuojame pagal şodá uş jo
+	# Ignoruojame komentaro simbolÄ¯ ir rikiuojame pagal Å¾odÄ¯ uÅ¾ jo
 	if s.startswith("#"): s = s[1:]
 	return strxfrm(s)
 		
@@ -104,54 +103,55 @@ def _tsmart(s):
 
 def sort(lines):
 	words = []
-	uset = _set()	    	
+	uset = _set()
 
 	for line in lines:
-	        line = line.strip()
+		line = line.strip()
 
 		if (smart_sort or strip_comments):
-		        lwords = line.split("#")
+			lwords = line.split("#")
 			word1 = lwords[0].strip()
 			if len(lwords) >= 2:
-				word2 = lwords[1]  
-			else: 
+				word2 = lwords[1]
+			else:
 				word2 = None
-		
 
 			if not word1:
 				if (smart_sort and word2):
 					# XXX prielaida:
-					# po komentaro tarpas; tai komentarø 
-					# bloko (ar ğiaip) komentaras, bet ne 
-					# uşkomentuotas _şodyno_ şodis.
+					# po komentaro tarpas; tai komentarÅ³
+					# bloko (ar Å¡iaip) komentaras, bet ne
+					# uÅ¾komentuotas _Å¾odyno_ Å¾odis.
 					if word2.startswith((" ", "\t")):
-						if strip_comments: continue
+						if strip_comments:
+							continue
+				else:
+					continue
 
-				else: continue				
+			else:
+				if strip_comments:
+					line = word1
 
-			else: 
-				if strip_comments: line = word1
-
-
-                       
 		if unique_lines:
-			if line not in uset: 
+			if line not in uset:
 				words.append(line)
 			uset.add(line)
 		else:
-			words.append(line)			
-	
-	
+			words.append(line)
+
 	if smart_sort:
 		words.sort(key=_tsmart)
 	else:
 		words.sort(key=strxfrm)
-	
 
-	for line in words: 
-		print line
+	for line in words:
+		print(line)
 
 
 
 if __name__ == "__main__":
-    sort(fileinput.input(rargs))
+    # Å¾odynai yra UTF-8, nepriklausomai nuo lokalÄ—s (Windows: cp1257)
+    import io
+    sys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n")
+    sort(fileinput.input(rargs, openhook=fileinput.hook_encoded("utf-8")))

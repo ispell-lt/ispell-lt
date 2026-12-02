@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-# -*- coding: iso-8859-13 -*-
+# -*- coding: utf-8 -*-
 #
 # Autorius: Albertas Agejevas, 2003
-# Koregavo: Laimonas Vëbra, 2010-2016
+# Koregavo: Laimonas VÄ—bra, 2010-2016
 #
 # Veikia su Python v2.3+, v3.0+
 #
 """
-ispell-lt projekto/şodyno árankis.
-Suglaudşia/suskliaudşia pasikartojanèius şodşius (suliejant jø afiksø
-şymas, jei tokiø turi), o taip pat prieğdëlinius veiksmaşodşius, pvz.:
+ispell-lt projekto/Å¾odyno Ä¯rankis.
+SuglaudÅ¾ia/suskliaudÅ¾ia pasikartojanÄius Å¾odÅ¾ius (suliejant jÅ³ afiksÅ³
+Å¾ymas, jei tokiÅ³ turi), o taip pat prieÅ¡dÄ—linius veiksmaÅ¾odÅ¾ius, pvz.:
     pa|eina, nu|eina, at|eina, ... -> eina/bef...
 
-ir iğveda surikiuotø şodşiø sàrağà, tinkamà galutiniam şodynui.
+ir iÅ¡veda surikiuotÅ³ Å¾odÅ¾iÅ³ sÄ…raÅ¡Ä…, tinkamÄ… galutiniam Å¾odynui.
 
-Şodşiai skliaudşiami tik suderinamose (kalbos daliø) grupëse (dabar
-tai: veiksmaşodşiai, bûdvardşiai ir likæ).
+Å½odÅ¾iai skliaudÅ¾iami tik suderinamose (kalbos daliÅ³) grupÄ—se (dabar
+tai: veiksmaÅ¾odÅ¾iai, bÅ«dvardÅ¾iai ir likÄ™).
 
 Naudojimas:
-    ./sutrauka şodynas.txt > sutraukta.txt
-    cat şodynas.txt | ./sutrauka > sutraukta.txt
+    ./sutrauka Å¾odynas.txt > sutraukta.txt
+    cat Å¾odynas.txt | ./sutrauka > sutraukta.txt
 
 """
 import os
@@ -29,11 +29,11 @@ import fileinput
 from itertools import chain
 
 
-enc = "ISO8859-13"
+enc = "UTF-8"
 loc = "lt_LT" + "." + enc
 
-# Windows setlocale() nepriima POSIX lokalës
-if os.name is "nt":
+# Windows setlocale() nepriima POSIX lokalÄ—s
+if os.name == "nt":
     loc = "Lithuanian"
 
 _setlocale_failed = False
@@ -44,14 +44,14 @@ except:
     sys.stderr.write(
         "Could not set locale '%s', default: '%s'. "
         "Won't be able to sort dictionary words correctly.\n"
-        % (loc, locale.getdefaultlocale()))
+        % (loc, locale.getlocale()))
 
 # Nuo v2.4 set tipai built-in, o sets modulis deprecated nuo v2.6
 if sys.version_info < (2, 4):
     from sets import Set
     set = Set
 
-# Py2 ir Py3 dict iteratoriø suderinimas
+# Py2 ir Py3 dict iteratoriÅ³ suderinimas
 if sys.version_info < (3,):
     items = dict.iteritems
 else:
@@ -65,8 +65,8 @@ c_bsaved = 0
 prefixes = (
     ("a", "ap"), ("a", "api"),
     ("b", "at"), ("b", "ati"),
-    ("c", "á"),
-    ("d", "iğ"),
+    ("c", "Ä¯"),
+    ("d", "iÅ¡"),
     ("e", "nu"),
     ("f", "pa"),
     ("g", "par"),
@@ -74,11 +74,11 @@ prefixes = (
     ("i", "pra"),
     ("j", "pri"),
     ("k", "su"),
-    ("l", "uş"),
+    ("l", "uÅ¾"),
     ("m", "apsi"),
     ("n", "atsi"),
-    ("o", "ási"),
-    ("p", "iğsi"),
+    ("o", "Ä¯si"),
+    ("p", "iÅ¡si"),
     ("q", "nusi"),
     ("r", "pasi"),
     ("s", "parsi"),
@@ -86,19 +86,26 @@ prefixes = (
     ("u", "prasi"),
     ("v", "prisi"),
     ("w", "susi"),
-    ("x", "uşsi"),
+    ("x", "uÅ¾si"),
     )
 
 
 
+# Py3 Å¾odis yra unikodo eilutÄ—; baitÅ³ kiekis skaiÄiuojamas iÅ¡vesties koduote.
+if sys.version_info >= (3,):
+    def _blen(s):
+        return len(s.encode(enc))
+else:
+    _blen = len
+
 def _stats(word, wflags, swflags, pverb=False):
     global c_wcount, c_bsaved
-    # Statistika (sutaupyta şodşiø ir vietos).
+    # Statistika (sutaupyta Å¾odÅ¾iÅ³ ir vietos).
     #
-    # Kiek sutaupoma vietos (bcount) suskliaudşiant şodá:
-    # şodşio ilgis + bendrø şymø kiekis + _papildomai_ 1 arba 2 baitai,
+    # Kiek sutaupoma vietos (bcount) suskliaudÅ¾iant Å¾odÄ¯:
+    # Å¾odÅ¾io ilgis + bendrÅ³ Å¾ymÅ³ kiekis + _papildomai_ 1 arba 2 baitai,
     # priklausomai nuo varianto:
-    #   - kai şodis be şymø arba prieğd. veiksmaşodis (pverb): '\n' (1)
+    #   - kai Å¾odis be Å¾ymÅ³ arba prieÅ¡d. veiksmaÅ¾odis (pverb): '\n' (1)
     #   - visais kitais atvejais sutaupoma: '/', '\n' (2)
     c_wcount += 1
 
@@ -107,7 +114,7 @@ def _stats(word, wflags, swflags, pverb=False):
     else:
         le = 1
 
-    c_bsaved += len(word) + len(wflags & swflags) + le
+    c_bsaved += _blen(word) + len(wflags & swflags) + le
 
 def _msg(s, *args):
     if args:
@@ -138,7 +145,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
     words = {}
     wcount = 0
 
-    # Skliaudşiamøjø şodşiø klasës (pagal afiksø şymø rinkinius):
+    # SkliaudÅ¾iamÅ³jÅ³ Å¾odÅ¾iÅ³ klasÄ—s (pagal afiksÅ³ Å¾ymÅ³ rinkinius):
     vflags = set("TYEPRO")  # verb flags
     aflags = set("AB")      # adjective flags
 
@@ -147,7 +154,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
     for line in lines:
         _progress(lines.lineno())
 
-        # Ignoruojamos tuğèios ir komentaro eilutës.
+        # Ignoruojamos tuÅ¡Äios ir komentaro eilutÄ—s.
         line = line.split("#")[0]
         line = line.strip()
         if not line:
@@ -155,7 +162,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
 
         wcount += 1
 
-        # Eilutë skeliama á şodá ir jo şymø rinkiná.
+        # EilutÄ— skeliama Ä¯ Å¾odÄ¯ ir jo Å¾ymÅ³ rinkinÄ¯.
         sp = line.split("/")
         word = sp[0]
         if len(sp) > 1:
@@ -163,7 +170,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
         else:
             wflags = set()
 
-        # Veiksmaşodşiai ir bûdvardşiai á atskirus dict.
+        # VeiksmaÅ¾odÅ¾iai ir bÅ«dvardÅ¾iai Ä¯ atskirus dict.
         if vflags & wflags:
             d = verbs
         elif aflags & wflags:
@@ -171,7 +178,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
         else:
             d = words
 
-        # Şodis pridedamas á dict arba jei jau yra -- suliejamos şymos
+        # Å½odis pridedamas Ä¯ dict arba jei jau yra -- suliejamos Å¾ymos
         swflags = d.get(word) # stored word flags
         if swflags is not None:
             _stats(word, wflags, swflags)
@@ -182,45 +189,45 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
 
     _msg("\nProcessing ")
 
-    # Prieğdëliniø veiksmaşodşiø suskliaudimas.
-    # XXX: dël skirtingo py2 ir py3 dict vidinio eiliğkumo, skiriasi ir
+    # PrieÅ¡dÄ—liniÅ³ veiksmaÅ¾odÅ¾iÅ³ suskliaudimas.
+    # XXX: dÄ—l skirtingo py2 ir py3 dict vidinio eiliÅ¡kumo, skiriasi ir
     # suglaudinimo rezultatas.
-    # Neiğspræsta problema: priklausomai nuo to, kurie şodşiai ir kokiu
-    # eiliğkumu iğrenkami, skliaudşiant sudurtiniø prieğd. veiksmaşodşius,
-    # iğ dict pağalinamas skliaudşiamasis şodis ir tai vëliau nebeleidşia
-    # suskliausti kitø şodşiø.
+    # NeiÅ¡sprÄ™sta problema: priklausomai nuo to, kurie Å¾odÅ¾iai ir kokiu
+    # eiliÅ¡kumu iÅ¡renkami, skliaudÅ¾iant sudurtiniÅ³ prieÅ¡d. veiksmaÅ¾odÅ¾ius,
+    # iÅ¡ dict paÅ¡alinamas skliaudÅ¾iamasis Å¾odis ir tai vÄ—liau nebeleidÅ¾ia
+    # suskliausti kitÅ³ Å¾odÅ¾iÅ³.
     # Pvz.:
-    #    su|panağinti -> pa|nağinti/k -> nağinti/fk
+    #    su|panaÅ¡inti -> pa|naÅ¡inti/k -> naÅ¡inti/fk
     # vs
-    #    pa|nağinti -> nağinti/f;
-    #    (vëliau 'supanağinti' nebesuskliaudşiamas, nes nebëra 'panağinti')
+    #    pa|naÅ¡inti -> naÅ¡inti/f;
+    #    (vÄ—liau 'supanaÅ¡inti' nebesuskliaudÅ¾iamas, nes nebÄ—ra 'panaÅ¡inti')
     #
-    # Norint vieningo rezultato su py2/py3, reikia surikiuoti sàrağà:
+    # Norint vieningo rezultato su py2/py3, reikia surikiuoti sÄ…raÅ¡Ä…:
     #    lverbs = list(verbs); lverbs.sort()
-    # nors problema iğlieka: algoritmas ne visai korektiğkai suskliaudşia
-    # sudurtiniø prieğdëliø veiksmaşodşius.
+    # nors problema iÅ¡lieka: algoritmas ne visai korektiÅ¡kai suskliaudÅ¾ia
+    # sudurtiniÅ³ prieÅ¡dÄ—liÅ³ veiksmaÅ¾odÅ¾ius.
     for word in list(verbs):
         i += 1
         _progress(i)
 
-        # Şodşio afiksø şymø rinkinys.
+        # Å½odÅ¾io afiksÅ³ Å¾ymÅ³ rinkinys.
         wflags = verbs[word]
 
-        # Kiekvienam şodyno şodşiui derinami/tikrinami visi prieğdëliai.
+        # Kiekvienam Å¾odyno Å¾odÅ¾iui derinami/tikrinami visi prieÅ¡dÄ—liai.
         for pflag, pref in prefixes:
 
             if word.startswith(pref):
-                # Jei pref sangràşinis prieğdëlis, tai şodis atmetus paprastàjá
-                # (nesangràşiná) prieğdëlá, pvz.: iğ{si}|urbia -> siurbia.
-                # Kai toks şodis yra şodyne, tai situacija netriviali, nes
-                # şodyne yra trys şodşio formos: su prieğdëliu, be prieğdëlio
-                # ir be sangràşinio prieğdëlio.  Tampa nebeaiğku koká prieğdëlá
-                # (sangràşiná ar ne) ir kokiam şodşiui pritaikyti; tokiø
-                # şodşiø savaime suskliausti neámanoma, pvz.:
-                #     iğ{si}|urbia, siurbia, urbia (iğ|siurbia ar iğsi|urbia?)
+                # Jei pref sangrÄ…Å¾inis prieÅ¡dÄ—lis, tai Å¾odis atmetus paprastÄ…jÄ¯
+                # (nesangrÄ…Å¾inÄ¯) prieÅ¡dÄ—lÄ¯, pvz.: iÅ¡{si}|urbia -> siurbia.
+                # Kai toks Å¾odis yra Å¾odyne, tai situacija netriviali, nes
+                # Å¾odyne yra trys Å¾odÅ¾io formos: su prieÅ¡dÄ—liu, be prieÅ¡dÄ—lio
+                # ir be sangrÄ…Å¾inio prieÅ¡dÄ—lio.  Tampa nebeaiÅ¡ku kokÄ¯ prieÅ¡dÄ—lÄ¯
+                # (sangrÄ…Å¾inÄ¯ ar ne) ir kokiam Å¾odÅ¾iui pritaikyti; tokiÅ³
+                # Å¾odÅ¾iÅ³ savaime suskliausti neÄ¯manoma, pvz.:
+                #     iÅ¡{si}|urbia, siurbia, urbia (iÅ¡|siurbia ar iÅ¡si|urbia?)
                 #     at{si}|joja, sijoja, joja;   (at|sijoja ar atsi|joja?)
                 #
-                # Kol kas tokie şodşiai neskliaudşiami.
+                # Kol kas tokie Å¾odÅ¾iai neskliaudÅ¾iami.
                 if pref.endswith("si"):
                     # word without reflexive prefix part
                     wrp_word = word[len(pref)-2:]
@@ -228,43 +235,43 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
                     wrp_word = None
 
 
-                # Şodis be prieğdëlio, pvz.: per|ğoko -> ğoko.
+                # Å½odis be prieÅ¡dÄ—lio, pvz.: per|Å¡oko -> Å¡oko.
                 # (word without prefix)
                 wp_word = word[len(pref):]
                 wp_wflags = verbs.get(wp_word)
 
                 if (wp_wflags is not None and wrp_word not in verbs):
-                    # Skliaudşiant prieğdëlinius veiksmaşodşius su /N /S /X
-                    # afiksø şymomis, dël ispell apribojimo jungiant afiksus,
-                    # prarandamos kelios prieğdëlinës formos, pvz:
+                    # SkliaudÅ¾iant prieÅ¡dÄ—linius veiksmaÅ¾odÅ¾ius su /N /S /X
+                    # afiksÅ³ Å¾ymomis, dÄ—l ispell apribojimo jungiant afiksus,
+                    # prarandamos kelios prieÅ¡dÄ—linÄ—s formos, pvz:
                     #
                     #   pavartyti/X  >  te|pa|vartyti, tebe|pa|vartyti,
                     #                   be|pa|vartyti, ...
                     # vs
                     #    vartyti/Xf  >  tevartyti, tebevartyti, bevartyti, ...
                     #
-                    # Susitaikius su vykstanèiu prieğdëliniø formø:
-                    #  [/N /S /X afiksai] {prieğdëlis} şodis
-                    # praradimu, şodynas suglaudinamas virğ 50 kB.
+                    # Susitaikius su vykstanÄiu prieÅ¡dÄ—liniÅ³ formÅ³:
+                    #  [/N /S /X afiksai] {prieÅ¡dÄ—lis} Å¾odis
+                    # praradimu, Å¾odynas suglaudinamas virÅ¡ 50 kB.
                     #
-                    # ARBA atvirkğèiai: siekiant, kad nebûtø praradimø, kaip
-                    # tik nereikëtø tokiø şodşiø (jei prieğdëlinis şodis turi
-                    # /S /X /N şymas) glaudinti.
+                    # ARBA atvirkÅ¡Äiai: siekiant, kad nebÅ«tÅ³ praradimÅ³, kaip
+                    # tik nereikÄ—tÅ³ tokiÅ³ Å¾odÅ¾iÅ³ (jei prieÅ¡dÄ—linis Å¾odis turi
+                    # /S /X /N Å¾ymas) glaudinti.
                     _stats(word, wflags, wp_wflags, pverb=True)
 
-                    # Suliejamos afiksø şymos ir pridedama prieğdëlio şyma.
+                    # Suliejamos afiksÅ³ Å¾ymos ir pridedama prieÅ¡dÄ—lio Å¾yma.
                     wp_wflags.update(wflags)
                     wp_wflags.add(pflag)
 
-                    # Şodis sukliaustas (prie ğakninio şodşio sulietos
-                    # şymos, pridëta prieğdëlio afikso şyma).  Pağaliname
-                    # prieğdëliná şodá iğ 'verbs' dict ir baigiame
-                    # prieğdëliø ciklà, nes prieğdëliai unikalûs ir şodşio
-                    # pradşia nebegali sutapti su jokiu kitu prieğdëliu.
+                    # Å½odis sukliaustas (prie Å¡akninio Å¾odÅ¾io sulietos
+                    # Å¾ymos, pridÄ—ta prieÅ¡dÄ—lio afikso Å¾yma).  PaÅ¡aliname
+                    # prieÅ¡dÄ—linÄ¯ Å¾odÄ¯ iÅ¡ 'verbs' dict ir baigiame
+                    # prieÅ¡dÄ—liÅ³ ciklÄ…, nes prieÅ¡dÄ—liai unikalÅ«s ir Å¾odÅ¾io
+                    # pradÅ¾ia nebegali sutapti su jokiu kitu prieÅ¡dÄ—liu.
                     del verbs[word]
                     break
 
-    # beafiksiniø şodşiø pağalinimas, jei jie yra kitose afiksiniø klasëse
+    # beafiksiniÅ³ Å¾odÅ¾iÅ³ paÅ¡alinimas, jei jie yra kitose afiksiniÅ³ klasÄ—se
     for word, flags in items(words.copy()):
         if (not flags and (word in verbs or word in adjes)):
             _stats(word, flags, set())
@@ -275,7 +282,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
     NS = set('NS')
     for word, flags in chain(items(words), items(verbs), items(adjes)):
         if flags:
-            # /S perdengia /N, todël abiejø nereikia
+            # /S perdengia /N, todÄ—l abiejÅ³ nereikia
             if NS < flags:
                 flags.remove('N')
             fl = list(flags)
@@ -290,7 +297,7 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
             "(words constringed: %d, bytes saved: %d)\n%s\n",
              wcount, len(wlist), c_wcount, c_bsaved, '-' * 60)
 
-    # myspell'o şodyno pradşioje -- şodşiø kiekis.
+    # myspell'o Å¾odyno pradÅ¾ioje -- Å¾odÅ¾iÅ³ kiekis.
     if myspell:
         outfile.write(len(wlist) + '\n')
 
@@ -300,14 +307,14 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
 
 if __name__ == "__main__":
     outfile = sys.stdout
-    # Nuo v2.5+ fileinput galima nurodyti openhook'à (dekodavimas iğ
-    # norimos koduotës). Aktualu tik py3 (py2 dirba su byte strings;
-    # perkodavimas á unikodà nebûtinas), taèiau openhook'as neveikia
+    # Nuo v2.5+ fileinput galima nurodyti openhook'Ä… (dekodavimas iÅ¡
+    # norimos koduotÄ—s). Aktualu tik py3 (py2 dirba su byte strings;
+    # perkodavimas Ä¯ unikodÄ… nebÅ«tinas), taÄiau openhook'as neveikia
     # su stdin.
     if sys.version_info >= (3,):
         import io
         if not sys.argv[1:]:
-            # jei nëra argumentø, tai duomenys iğ stdin
+            # jei nÄ—ra argumentÅ³, tai duomenys iÅ¡ stdin
             sys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding=enc)
         outfile = io.TextIOWrapper(sys.stdout.buffer, encoding=enc)
         _fileinput = fileinput.input(openhook=fileinput.hook_encoded(enc))

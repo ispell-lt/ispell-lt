@@ -148,7 +148,7 @@ ifeq (1, $(call exists,buildhash))
     HAVE_ISPELL = 1
 else
     $(info buildhash not found; make targets omitted: \
-           '%.hash', 'utf8' 'install'.)
+           '%.hash', 'install'.)
 endif
 
 
@@ -180,9 +180,6 @@ ifdef HAVE_ISPELL
 %.hash: %.dict %.aff
 	buildhash $^ $@
 
-.PHONY: utf8
-utf8: liet-utf8.hash
-
 .PHONY: install
 install: lietuviu.hash
 	install -c -g 0 -o 0 -m 0644 lietuviu.hash $(D_INSTALL)
@@ -197,18 +194,6 @@ ifdef MSWIN
 endif
 
 
-liet-utf8.dict: lietuviu.dict
-	iconv -f ISO-8859-13 -t UTF-8 $< > $@
-
-
-liet-utf8.aff: lietuviu.aff
-# PY_ICONV -- atsarginis konverteris, jei aff2utf8.awk nerastų tinkamo,
-# o lokalė C, nes antraip „warning: Invalid multibyte data detected.“
-	LC_ALL=C gawk -v PY_ICONV=$(D_TOOLS)/iconv.py \
-	              -f $(D_TOOLS)/aff2utf8.awk $< > $@
-
-
-
 ## myspell
 .PHONY: myspell
 myspell: lt_LT.dic lt_LT.aff
@@ -217,7 +202,7 @@ myspell: lt_LT.dic lt_LT.aff
 lt_LT.%: D_DST := $(D_BUILD)/$(D_MYSPELL)
 lt_LT.%: MY_AFF := etc/myspell/myspell.aff
 ## ---------------------------------------------------------------------------
-lt_LT.dic: liet-utf8.dict
+lt_LT.dic: lietuviu.dict
 	mkdir -p $(D_DST)
 	wc -l < $< | tr -d ' ' > $(D_DST)/$@
 	cat $< >> $(D_DST)/$@
@@ -241,7 +226,7 @@ aspell: MY_AFF := etc/myspell/myspell.aff
 aspell: lietuviu.dict
 	mkdir -p $(D_DST)
 	cp -f $(D_CONF)/$(D_ASPELL)/lt.dat $(D_DST)
-	cp -f lietuviu.dict $(D_DST)/lt.wl
+	iconv -f UTF-8 -t ISO-8859-13 lietuviu.dict > $(D_DST)/lt.wl
 	$(PYCMD) $(D_TOOLS)/ispell2myspell.py -c $(MY_AFF) \
                  -e ISO-8859-13 -s lietuviu.aff > $(D_DST)/lt_affix.dat
 ifdef MSWIN

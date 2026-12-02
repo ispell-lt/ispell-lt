@@ -1,10 +1,12 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
-Testai VDU KLC şodyno interfeisui.
+Testai VDU KLC Å¾odyno interfeisui.
 
 $Id: test_donelaitis.py,v 1.1 2003/06/11 10:06:48 alga Exp $
 """
 
+import os
+import shutil
 import unittest
 
 class TestCorpusWord(unittest.TestCase):
@@ -31,8 +33,8 @@ class TestCorpusWord(unittest.TestCase):
 
         result = (('aaa', 'bbb', 'ccc'), ('ddd', 'eee', 'fff'))
 
-        self.assertEquals(parseTable(table), result)
-        self.assertEquals(parseTable("foo"), ())
+        self.assertEqual(parseTable(table), result)
+        self.assertEqual(parseTable("foo"), ())
 
     def test_fetch(self):
         from donelaitis import CorpusWord
@@ -62,9 +64,9 @@ class TestCorpusWord(unittest.TestCase):
     def test_totalMatches(self):
         from donelaitis import CorpusWord
         c = CorpusWord("mama", prefetch=False)
-        c.data = (('groşinëj', '12', '1234', '12345'),
-                  ('publicistinëj', '13', '1234', '12345'),
-                  ('viso', '', '1234', '12345'))
+        c.data = (('GroÅ¾inÄ— literatÅ«ra', '15765554', 'mama', '12', '1234'),
+                  ('Publicistika', '86497837', 'mama', '13', '1234'),
+                  ('', '102263391', 'mama', '25', '2468'))
         self.assertEqual(c.totalMatches(), 25)
 
 
@@ -77,34 +79,37 @@ class TestIspell(unittest.TestCase):
         self.assertEqual(word, "namas")
         self.assertEqual(flags, "D")
 
-        word, flags = splitEntry("viğèiukas/D\n")
-        self.assertEqual(word, "viğèiukas")
+        word, flags = splitEntry("viÅ¡Äiukas/D\n")
+        self.assertEqual(word, "viÅ¡Äiukas")
         self.assertEqual(flags, "D")
 
         word, flags = splitEntry("geras/AQN\n")
         self.assertEqual(word, "geras")
         self.assertEqual(flags, "AQN")
 
-        word, flags = splitEntry(" # Èia komentaras\n")
+        word, flags = splitEntry(" # ÄŒia komentaras\n")
         self.assertEqual(word, "")
         self.assertEqual(flags, "")
 
-        word, flags = splitEntry("kaşkada")
-        self.assertEqual(word, "kaşkada")
+        word, flags = splitEntry("kaÅ¾kada")
+        self.assertEqual(word, "kaÅ¾kada")
         self.assertEqual(flags, "")
 
-        word, flags = splitEntry("kaşkada # nekaitomas")
-        self.assertEqual(word, "kaşkada")
+        word, flags = splitEntry("kaÅ¾kada # nekaitomas")
+        self.assertEqual(word, "kaÅ¾kada")
         self.assertEqual(flags, "")
 
+    @unittest.skipUnless(shutil.which("ispell") and
+                         os.path.exists(os.environ.get("DICTIONARY", "") + ".hash"),
+                         "reikia ispell ir sukompiliuoto lietuviu.hash (make)")
     def test_expand(self):
         from ispell import expand
 
         entry = "namas/D"
 
         result = ['namai', 'namais', 'namams', 'namas', 'name',
-                  'namo', 'namu', 'namui', 'namuose', 'namus', 'namà',
-                  'namø']
+                  'namo', 'namu', 'namui', 'namuose', 'namus', 'namÄ…',
+                  'namÅ³']
 
         self.assertEqual(expand(entry), result)
 

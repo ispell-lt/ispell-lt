@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Priemonës kreiptis á ispell şodynà.
+PriemonÄ—s kreiptis Ä¯ ispell Å¾odynÄ….
 
 $Id: ispell.py,v 1.1 2003/06/11 10:06:48 alga Exp $
 """
 import os
+import subprocess
 
 def splitEntry(line):
     line = line.strip()
@@ -20,15 +21,24 @@ def splitEntry(line):
     return line, ""
 
 def expand(line):
-    """Gràşina surûğiuotà sàrağà şodşiø, á kuriuos iğsiskleidşia eilutë"""
+    """GrÄ…Å¾ina surÅ«Å¡iuotÄ… sÄ…raÅ¡Ä… Å¾odÅ¾iÅ³, Ä¯ kuriuos iÅ¡siskleidÅ¾ia eilutÄ—"""
 
-    input, output = os.popen2("ispell -e")
-    #import pdb; pdb.set_trace()
-    input.write(line)
-    input.flush()
-    input.close()
-    words = output.read()
-    output.close()
-    words = words.split()
+    # Å¾odynÄ… perduodame per -d: ispell 3.4 lÅ«Å¾ta, kai DICTIONARY yra ilgas kelias
+    cmd = ["ispell", "-e"]
+    env = dict(os.environ)
+    dictionary = env.pop("DICTIONARY", None)
+    if dictionary:
+        cmd += ["-d", dictionary]
+    proc = subprocess.Popen(
+        cmd,
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        encoding="utf-8"
+    )
+    stdout, _ = proc.communicate(input=line)
+    if proc.returncode != 0:
+        raise RuntimeError("ispell -e baigÄ—si su kodu %d" % proc.returncode)
+    words = stdout.split()
     words.sort()
     return words

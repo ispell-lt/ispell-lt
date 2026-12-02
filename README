@@ -224,17 +224,19 @@ tačiau pagrindinės, parankiausios komandos yra šios:
                  eilutėje. Išsamiau: man ispell)
 
 
-                Jei norite patikrinti utf-8 koduotės tekstą, tai galite
-                pasinaudoti lietuviu.aff faile aprašytomis formatavimo
-                taisyklėmis būtent šiam atvejui (t.y.: utf-8 -> iso-8859-13):
+                Žodynas ir afiksų taisyklės yra UTF-8 koduotės, todėl
+                numatytasis tikrinamo teksto formatas yra UTF-8.
+                Jei norite patikrinti ISO-8859-13 (latin7) koduotės tekstą,
+                tai galite pasinaudoti lietuviu.aff faile aprašytomis
+                formatavimo taisyklėmis būtent šiam atvejui:
 
-                `ispell -d lietuviu -Tutf8 rašliava.txt`
-                (-T nurodo naudoti 'utf8' pavadintą formatuoklį, kuris
-                 aprašytas 'lietuviu.aff'. Tokiu atveju, tekste esančios UTF-8
-                 koduotės LT abėcėlės raidės yra verčiamos į ISO-8859-13
-                 koduotę, t.y. tokią, kokią supranta ispell programa;
-                 tikrinimas tampa įmanomas be pačio/viso teksto konvertavimo
-                 iš vienos koduotės į kitą)
+                `ispell -d lietuviu -Tlatin7 rašliava.txt`
+                (-T nurodo naudoti 'latin7' pavadintą formatuoklį, kuris
+                 aprašytas 'lietuviu.aff'. Tokiu atveju, tekste esančios
+                 ISO-8859-13 koduotės LT abėcėlės raidės yra verčiamos į UTF-8
+                 koduotę, t.y. tokią, kokia sudarytas žodynas; tikrinimas
+                 tampa įmanomas be pačio/viso teksto konvertavimo iš vienos
+                 koduotės į kitą)
 
 
                 Ankstesni (~2000 m) paaiškinimai, galbūt nebeaktualūs:
@@ -250,23 +252,22 @@ tačiau pagrindinės, parankiausios komandos yra šios:
 
 
                 Analogiškai (tikrinant įvairių koduočių tekstą), galite
-                tikrinamą tekstą iš pradžių perversti į ISO-8859-13 (CP1257)
-                koduotę:
+                tikrinamą tekstą iš pradžių perversti į UTF-8 koduotę:
 
-                 # ISO-8859-4 -> ISO-8859-13 (CP1257)
+                 # ISO-8859-4 -> UTF-8
                 `cat rašliava.txt |
-                 iconv -f "ISO-8859-4" -t "ISO-8859-13" > rašliava.txt.cp1257`
+                 iconv -f "ISO-8859-4" -t "UTF-8" > rašliava.txt.utf8`
 
-                 # CP775 (DOS Baltic Rim) -> ISO-8859-13 (CP1257)
+                 # CP775 (DOS Baltic Rim) -> UTF-8
                 `cat rašliava.txt |
-                 iconv -f "CP775" -t "ISO-8859-13" > rašliava.txt.cp1257`
+                 iconv -f "CP775" -t "UTF-8" > rašliava.txt.utf8`
 
-                 # UTF-8 -> ISO-8859-13 (CP1257)
+                 # CP1257 (Windows Baltic) -> UTF-8
                 `cat rašliava.txt |
-                 iconv -f "UTF-8" -t "ISO-8859-13" > rašliava.txt.cp1257`
+                 iconv -f "CP1257" -t "UTF-8" > rašliava.txt.utf8`
 
 
-                `ispell -d lietuviu rašliava.txt.cp1257`
+                `ispell -d lietuviu rašliava.txt.utf8`
 
 
         * sudaryti/išvesti klaidingų žodžių sąrašą, t.y. parodyti visus
