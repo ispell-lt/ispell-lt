@@ -1,0 +1,23 @@
+name: Tikrinimas
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  failai:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Įrankiai
+        run: sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+      - name: Failų patikra
+        env:
+          BAZE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 tools/ci/tikrinimas.py failai --baze "$BAZE"
