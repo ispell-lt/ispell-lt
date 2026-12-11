@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Žodyno failų patikra CI darbui: koduotė, žymės, dublikatai ir kontroliniai žodžiai."""
 
-import argparse, collections, os, re, subprocess, sys
+import argparse, collections, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -80,7 +80,61 @@ def aff_flags(text):
     return set(re.findall(r"^\s*flag\s+\*?(\S):", text, re.M))
 
 
-def problems(name, raw, flags):
+def aff_rules(aff, conf):
+    # Sąlygas imame iš myspell formos, nes ją sukuria tas pats konverteris, kurį naudoja make myspell.
+    with tempfile.TemporaryDirectory() as d:
+        pa, pc = os.path.join(d, "a.aff"), os.path.join(d, "c.aff")
+        open(pa, "w", encoding="utf-8").write(aff)
+        open(pc, "w", encoding="utf-8").write(conf)
+        # Laikiną failą rašome UTF-8, todėl -d nurodo tai net tada, kai senos bazės antraštėje parašyta ISO-8859-13.
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "ispell2myspell.py"), "-c", pc, "-d", "UTF-8", "-e", "UTF-8", "-s", pa],
+                           capture_output=True, cwd=ROOT)
+    if p.returncode != 0:
+        return None
+    rules = collections.defaultdict(list)
+    for line in p.stdout.decode("utf-8", "replace").split("\n"):
+        f = line.split()
+        if len(f) >= 5 and f[0] in ("SFX", "PFX"):
+            strip = "" if f[2] == "0" else f[2]
+            cond = None if f[4] == "." else cond_re(f[4], f[0] == "SFX")
+            rules[f[1]].append((f[0] == "SFX", strip, cond))
+    return rules
+
+
+def cond_re(cond, sfx):
+    # Hunspell sąlyga nėra reguliarioji išraiška: ji turi tik raides, taškus ir [ ] arba [^ ] grupes, todėl kitus simbolius ekranuojame.
+    out, i = [], 0
+    while i < len(cond):
+        c = cond[i]
+        if c == "[":
+            j = cond.find("]", i + 1)
+            if j < 0:
+                return None
+            body = cond[i + 1:j]
+            neg = body.startswith("^")
+            out.append("[" + ("^" if neg else "") + "".join(re.escape(x) for x in body[neg:]) + "]")
+            i = j + 1
+            continue
+        out.append("." if c == "." else re.escape(c))
+        i += 1
+    # Neatpažintą sąlygą laikome tinkančia, kad patikra nekeltų klaidingų klaidų.
+    try:
+        return re.compile("".join(out) + "$" if sfx else "^" + "".join(out))
+    except re.error:
+        return None
+
+
+def fits(w, rules):
+    # Žymė tinka, jei bent viena jos taisyklė gali būti pritaikyta žodžiui; kitaip ji nesukuria nė vienos formos.
+    for sfx, strip, cond in rules:
+        if strip and not (w.endswith(strip) if sfx else w.startswith(strip)):
+            continue
+        if cond is None or cond.search(w):
+            return True
+    return False
+
+
+def problems(name, raw, flags, rules=None):
     # Raktas be eilutės numerio, kad su baze lygintume pačias problemas, ne jų vietą.
     out, seen = [], collections.Counter()
     try:
@@ -102,6 +156,9 @@ def problems(name, raw, flags):
         bad = sorted(set(c for c in fl if c not in flags))
         if bad:
             out.append(((name, "žymė", e), f"{where}: nežinoma žymė {''.join(bad)}: {e}"))
+        unfit = sorted(set(c for c in fl if rules and c in rules and not fits(w, rules[c])))
+        if unfit:
+            out.append(((name, "netinka", e), f"{where}: žymė {''.join(unfit)} netinka žodžiui (nesukuria formų): {e}"))
         ok = OK_FOREIGN if name in FOREIGN_OK else OK_CHARS
         odd = sorted(set(c for c in w if c not in ok))
         if odd:
@@ -122,24 +179,34 @@ def hunspell_list(dic, words):
 
 def cmd_files(a):
     aff = open(os.path.join(ROOT, "lietuviu.aff"), encoding="utf-8").read()
+    conf = open(os.path.join(ROOT, "etc", "myspell", "myspell.aff"), encoding="utf-8").read()
     flags = aff_flags(aff)
+    rules = aff_rules(aff, conf)
     now = []
     for d in DICTS:
-        now += problems(d, open(os.path.join(ROOT, d), "rb").read(), flags)
-    old = set()
+        now += problems(d, open(os.path.join(ROOT, d), "rb").read(), flags, rules)
+    old, brules = set(), None
     base = resolve_base(a.base)
     if base:
-        bflags = aff_flags(git_show(base, "lietuviu.aff") or "")
+        baff = git_show(base, "lietuviu.aff") or ""
+        bflags = aff_flags(baff)
+        brules = aff_rules(baff, git_show(base, "etc/myspell/myspell.aff") or conf) if baff else None
         for d in DICTS:
             # Bazės failą duodame baitais, kad ir ten būtų užfiksuota koduotės problema, jei ji jau buvo.
             p = subprocess.run(["git", "show", f"{base}:{d}"], capture_output=True, cwd=ROOT)
             if p.returncode == 0:
-                old |= {k for k, _ in problems(d, p.stdout, bflags)}
-                old |= {k for k, _ in problems(d, decode(p.stdout), bflags)}
-    # Be bazės dublikatai tik įspėjimai, bet sugadinti įrašai visada klaida.
-    new = [m for k, m in now if k not in old] if base else [m for k, m in now if k[1] != "dublikatas"]
-    kept = len(now) - len(new)
-    errors = list(new)
+                old |= {k for k, _ in problems(d, p.stdout, bflags, brules)}
+                old |= {k for k, _ in problems(d, decode(p.stdout), bflags, brules)}
+    # Be bazės dublikatai tik įspėjimai; be bazės taisyklių nežinome, kurie netinkami įrašai jau buvo, todėl ir jie tik įspėjimai.
+    soft = set() if base else {"dublikatas"}
+    if not base or brules is None:
+        soft.add("netinka")
+    fresh = [(k, m) for k, m in now if not base or k not in old]
+    errors = [m for k, m in fresh if k[1] not in soft]
+    warnings = [m for k, m in fresh if k[1] in soft]
+    kept = len(now) - len(fresh)
+    if rules is None:
+        warnings.insert(0, "žymių tinkamumo patikra nepaleista, nes ispell2myspell.py nepavyko")
     # Žodyną surenkame po failų patikros, kad sugadintas failas būtų parodytas net tada, kai surinkimas nepavyksta.
     try:
         dic = build_head()
@@ -154,10 +221,8 @@ def cmd_files(a):
         rej = hunspell_list(dic, bad)
         errors += [f"klaida priimta: {w}" for w in bad if w not in rej]
     print(f"Senų problemų (jau buvo bazėje): {kept}" if base else f"Problemų failuose: {len(now)} (bazės nėra, todėl jos tik įspėjimai)")
-    if not base:
-        for k, m in now[:50]:
-            if k[1] == "dublikatas":
-                print("  įspėjimas:", m)
+    for m in warnings[:50]:
+        print("  įspėjimas:", m)
     for m in errors:
         print("KLAIDA:", m)
     print("Gerai" if not errors else f"Klaidų: {len(errors)}")
