@@ -1,3 +1,18 @@
+ci/     kataloge yra GitHub Actions patikra (.github/workflows/tikrinimas.yml):
+
+        * tikrinimas.py failai
+                        patikrina žodyno failus: UTF-8 koduotę, nežinomas
+                        afiksų žymas, besikartojančius įrašus, neleistinus
+                        simbolius (leidžiamos tik lietuviškos raidės, o q, w,
+                        x tik failuose jargon, ivairus ir vardai) ir tekstą po
+                        įrašo; surenka Hunspell žodyną
+                        ir patikrina kontrolinius žodžius. Klaida keliama tik
+                        dėl problemų, kurių nebuvo bazinėje versijoje;
+
+        * teisingi.txt  žodžiai, kuriuos žodynas turi priimti;
+
+        * klaidingi.txt dažnos klaidos, kurias žodynas turi atmesti.
+
 utils/  kataloge yra įvairios parankinės, papildomos programėlės, kurios
         nebūtinos ispell-lt žodynams apdoroti ir laidoms parengti, tačiau
         palengvina žodynų rinkimą, žodžių tikrinimą ir pan.:
