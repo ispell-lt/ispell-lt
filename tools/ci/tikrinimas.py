@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Žodyno failų patikra CI darbui: koduotė, žymės, dublikatai ir kontroliniai žodžiai."""
 
-import argparse, collections, os, re, shutil, subprocess, sys, tempfile
+import argparse, collections, os, re, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -12,10 +12,17 @@ DICTS = ["lietuviu." + x for x in "zodziai jargon vardai veiksmazodziai ivpk iva
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-LETTERS = "aąbcčdeęėfghiįyjklmnoprsštuųūvzžqwx"
+LETTERS = "aąbcčdeęėfghiįyjklmnoprsštuųūvzž"
 
 
-OK_CHARS = set(LETTERS + LETTERS.upper() + "'-.")
+# Raidės q, w, x pasitaiko tik svetimuose terminuose, varduose ir vienetuose, todėl leidžiamos tik tų failų įrašuose.
+FOREIGN_OK = {"lietuviu.jargon", "lietuviu.ivairus", "lietuviu.vardai"}
+
+
+OK_CHARS = set(LETTERS + LETTERS.upper())
+
+
+OK_FOREIGN = OK_CHARS | set("qwxQWX")
 
 
 def run(cmd, inp=None, cwd=ROOT, env=None):
@@ -95,7 +102,8 @@ def problems(name, raw, flags):
         bad = sorted(set(c for c in fl if c not in flags))
         if bad:
             out.append(((name, "žymė", e), f"{where}: nežinoma žymė {''.join(bad)}: {e}"))
-        odd = sorted(set(c for c in w if c not in OK_CHARS))
+        ok = OK_FOREIGN if name in FOREIGN_OK else OK_CHARS
+        odd = sorted(set(c for c in w if c not in ok))
         if odd:
             out.append(((name, "simbolis", e), f"{where}: neleistinas simbolis {''.join(odd)!r}: {e}"))
         seen[e] += 1
@@ -104,33 +112,12 @@ def problems(name, raw, flags):
     return out
 
 
-_WHOLE = {}
-
-
-def whole_words(dic):
-    # Be WORDCHARS Hunspell skaido žodį ties brūkšneliu ir apostrofu, todėl darome žodyno kopiją, kuri tikrina visą formą.
-    if dic not in _WHOLE:
-        d = tempfile.mkdtemp(prefix="ispell-lt-wc-")
-        shutil.copy(dic + ".dic", os.path.join(d, "lt_LT.dic"))
-        # Kopijuojame baitus, kad ISO-8859-13 žodynas (pvz., senas DML6) liktų savo koduotės.
-        with open(dic + ".aff", "rb") as f, open(os.path.join(d, "lt_LT.aff"), "wb") as g:
-            g.write(f.read() + b"\nWORDCHARS -'\n")
-        _WHOLE[dic] = os.path.join(d, "lt_LT")
-    return _WHOLE[dic]
-
-
 def hunspell_list(dic, words):
-    # -l grąžina žodžius, kurių žodynas nepriima, bet nuo jų nuima galinį tašką, todėl taškuotus tikriname atskirai.
+    # -l grąžina žodžius, kurių žodynas nepriima.
     words = list(words)
-    plain = [w for w in words if not w.endswith(".")]
-    dotted = [w for w in words if w.endswith(".")]
-    out = set()
-    if plain:
-        out |= set(run(["hunspell", "-i", "UTF-8", "-d", whole_words(dic), "-l"], "\n".join(plain) + "\n").split()) & set(plain)
-    if dotted:
-        bad = set(run(["hunspell", "-d", whole_words(dic), "-l"], "\n".join(dotted) + "\n").split())
-        out |= {w for w in dotted if w in bad or w.rstrip(".") in bad}
-    return out
+    if not words:
+        return set()
+    return set(run(["hunspell", "-i", "UTF-8", "-d", dic, "-l"], "\n".join(words) + "\n").split()) & set(words)
 
 
 def cmd_files(a):
