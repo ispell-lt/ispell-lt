@@ -3,10 +3,15 @@ name: Tikrinimas
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, dev]
 
 permissions:
   contents: read
+
+# Senesnis to paties PR paleidimas gali baigtis vėliau ir perrašyti komentarą, todėl naujas paleidimas jį sustabdo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   failai:
@@ -72,6 +77,8 @@ jobs:
           # DLKŽ6 Hunspell žodynas: nepakeistas CLARIN-LT failas iš viešos kopijos Hugging Face, prisegta versija.
           get DML6_vs_JCL.zip https://huggingface.co/datasets/andriusval/dml6-hunspell/resolve/1ba5e8f0136be6af6e561002ca342fa0428e7587/original/DML6_vs_JCL.zip c31d642a98a8ab49aebed31994615a0ca9fe881d183c9890d3e613cd0708f8fe
           if [ -f DML6_vs_JCL.zip ]; then unzip -oq DML6_vs_JCL.zip 'DML6_vs_JCL/lt_LT_DML6.*'; fi
+          # VLKK neteiktinų žodžių sąrašas: tik žyma ir REP pasiūlymas, ne atmetimo priežastis.
+          get neteiktini.tsv.gz https://huggingface.co/datasets/andriusval/vlkk-language-errors/resolve/eb0bc6024413fbeea853aaaff5911f5abe7e870c/derived/neteiktini.tsv.gz ea221eee43b4ec2f45e78e22e48dd1e33d1a3c7d0f3fa526c2ca3357b2e39ed8
       - name: Ataskaita
         if: steps.zodynas.outputs.keitesi
         env:
@@ -80,17 +87,44 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          mkdir -p saknys
           if ! python3 tools/ci/tikrinimas.py pakeitimai --baze "$BAZE" \
               --matas duomenys/MATAS3.conllu.zip --semantika duomenys/lt_LT \
-              --dml6 duomenys/DML6_vs_JCL/lt_LT_DML6 \
+              --dml6 duomenys/DML6_vs_JCL/lt_LT_DML6 --vlkk duomenys/neteiktini.tsv.gz \
               --pr-url "$PR_URL" --head "$HEAD_SHA" --run-url "$RUN_URL" \
-              --pilna ataskaita/pilna.md --csv ataskaita/ataskaita.csv \
-              --blkt duomenys/blkt-freq.tsv.gz > ataskaita/ataskaita.md; then
-            rm -f ataskaita/ataskaita.md
+              --pilna ataskaita/pilna.md --csv ataskaita/ataskaita.csv --sakniu-csv saknys/saknys.csv \
+              --blkt duomenys/blkt-freq.tsv.gz > ataskaita/ataskaita.md.tmp; then
+            rm -f ataskaita/ataskaita.md.tmp
             echo "Ataskaitos sukurti nepavyko, žr. CI darbą." > ataskaita/pasenusi.md
             exit 1
           fi
+          # Komentarų workflow skaito tik ataskaita.md, todėl nutrauktas darbas nepaskelbia pusės ataskaitos.
+          mv ataskaita/ataskaita.md.tmp ataskaita/ataskaita.md
+      - name: Šaknų CSV
+        id: saknys
+        if: steps.zodynas.outputs.keitesi && hashFiles('saknys/saknys.csv') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: saknys
+          path: saknys/saknys.csv
+      - name: Šaknų CSV nuoroda
+        if: steps.zodynas.outputs.keitesi
+        env:
+          URL: ${{ steps.saknys.outputs.artifact-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # Ataskaita turi žymę vietoj nuorodos, nes artefakto adresas žinomas tik po įkėlimo.
+          for f in ataskaita/ataskaita.md ataskaita/pilna.md; do
+            [ -f "$f" ] && sed -i "s|SAKNYS_URL|${URL:-$RUN_URL}|g" "$f"
+          done
           if [ -f ataskaita/pilna.md ]; then cat ataskaita/pilna.md; else cat ataskaita/ataskaita.md; fi >> "$GITHUB_STEP_SUMMARY"
+      - name: Pasenusi ataskaita
+        # Nepavykus bet kuriam žingsniui senas komentaras turi būti pažymėtas kaip pasenęs.
+        if: failure() || cancelled()
+        run: |
+          mkdir -p ataskaita
+          rm -f ataskaita/ataskaita.md
+          [ -f ataskaita/pasenusi.md ] || echo "Ataskaitos sukurti nepavyko, žr. CI darbą." > ataskaita/pasenusi.md
       # PR iš fork'o token'as negali rašyti komentarų, todėl komentarą parašo workflow ataskaitos-komentaras.yml.
       - name: Ataskaitos failai
         if: always()
