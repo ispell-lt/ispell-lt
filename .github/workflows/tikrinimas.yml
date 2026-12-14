@@ -21,7 +21,10 @@ jobs:
         with:
           fetch-depth: 0
       - name: Įrankiai
-        run: sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+        # Kitos runner'io saugyklos kartais grąžina 403; tada update nepavyksta, bet ubuntu paketai vis tiek įdiegiami.
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y hunspell hunspell-tools
       - uses: astral-sh/setup-uv@v10.4.2
       # Mūsų skriptai tikrinami ta pačia ruff versija ir ruff.toml taisyklėmis, kaip ir vietoje.
       - name: Ruff
@@ -67,7 +70,9 @@ jobs:
       - name: Įrankiai
         if: steps.zodynas.outputs.keitesi
         run: |
-          sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+          # bash -e nesustabdo nepavykusios && grandinės, todėl įdiegimas yra atskira komanda.
+          sudo apt-get update || true
+          sudo apt-get install -y hunspell hunspell-tools
           # ci-formos lentelė yra Parquet formato, todėl ataskaitai reikia pyarrow.
           uv venv -q "$RUNNER_TEMP/venv" && uv pip install -q --python "$RUNNER_TEMP/venv/bin/python" pyarrow
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
