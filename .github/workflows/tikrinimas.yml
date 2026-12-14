@@ -102,6 +102,9 @@ jobs:
           get ci-knygos.parquet https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms/resolve/dcf9a07fb5ad9057e8807dfc06f0f94b9d64a916/data/ci-knygos.parquet ae77988118e2e65fcde87b7fb290d4e09085e8e08adb8da0aab40936c157d761
           get ci-knygos.meta.json https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms/resolve/dcf9a07fb5ad9057e8807dfc06f0f94b9d64a916/data/ci-knygos.meta.json a5fc601d75b4b02f75689aa6a6f8ab2a2831c33420e6c65c9dfb6944cb3a2cb6
           get dlkz-formos.tsv.gz https://huggingface.co/datasets/andriusval/dml6-hunspell/resolve/5b0d70fdd837673a8f5d29f8676290296a0fab3d/derived/dlkz-formos.tsv.gz 599623f9ad4d81141ca12f47550ad10e2295220108dde8a9f0d5dd0eb048709e
+          # Lemų šaltiniai žymių siūlymui: DLKŽ6 lemos ir MATAS anotacija atskiria lemą nuo homografo.
+          get dlkz-lemos.tsv.gz https://huggingface.co/datasets/andriusval/dml6-hunspell/resolve/5b0d70fdd837673a8f5d29f8676290296a0fab3d/derived/dlkz-lemos.tsv.gz 5834f1a1a8bfa08b406cf07625aea3b93bc9f8e5badc4b2eb18909135e6687af
+          get matas-anotacija.parquet https://huggingface.co/datasets/andriusval/matas-v3/resolve/e97320428759f326556d453e3f757b50b0b8c988/derived/anotacija.parquet d4eaac705e38a8086631ba21a22274b7d375470ced428b0cbc06b8ea856207ae
           # VLKK neteiktinų žodžių sąrašas: tik žyma ir REP pasiūlymas, ne atmetimo priežastis.
           get neteiktini.tsv.gz https://huggingface.co/datasets/andriusval/vlkk-language-errors/resolve/eb0bc6024413fbeea853aaaff5911f5abe7e870c/derived/neteiktini.tsv.gz ea221eee43b4ec2f45e78e22e48dd1e33d1a3c7d0f3fa526c2ca3357b2e39ed8
       # Semantikos ir DLKŽ6 atsakymai formoms nesikeičia, todėl perbazuoto PR ataskaita juos ima iš podėlio, o ne tikrina iš naujo.
@@ -123,6 +126,7 @@ jobs:
           if ! python3 tools/ci/tikrinimas.py pakeitimai --baze "$BAZE" \
               --matas duomenys/matas-formos.tsv.gz --semantika duomenys/lt_LT \
               --dml6 duomenys/DML6_vs_JCL/lt_LT_DML6 --vlkk duomenys/neteiktini.tsv.gz --dlkz duomenys/dlkz-formos.tsv.gz --kiti duomenys/ci-kiti.parquet --knygos duomenys/ci-knygos.parquet \
+              --lemos-saltinis duomenys/dlkz-lemos.tsv.gz --lemos-saltinis duomenys/matas-anotacija.parquet \
               --pr-url "$PR_URL" --head "$HEAD_SHA" --run-url "$RUN_URL" --patikros-podelis "$RUNNER_TEMP/patikra" \
               --pilna ataskaita/pilna.md --csv ataskaita/ataskaita.csv --sakniu-csv saknys/saknys.csv \
               --blkt duomenys/ci-formos.parquet > ataskaita/ataskaita.md.tmp; then

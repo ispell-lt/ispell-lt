@@ -558,6 +558,66 @@ def other_roots(a, kind, forms, stem):
     return " " + ", ".join(out) if out else ""
 
 
+def zymos_suggestions(a, add, big=False):
+    # Siūlymas yra tik pagalba, todėl jo klaida neturi sustabdyti visos ataskaitos.
+    try:
+        return zymos_run(a, add, big)
+    except Exception as e:  # noqa: BLE001
+        print(f"žymių siūlymas praleistas: {e!r}", file=sys.stderr)
+        return {}
+
+
+def zymos_run(a, add, big):
+    # Naujų įrašų žymes lyginame su analogų siūlymu, nes vien statistinis žymių vertimas retoms žymėms duoda /?.
+    # Labai didelio PR įrašai po vieną nevertinami, todėl jiems ir siūlymų neskaičiuojame.
+    if not add or big or len(add) > MAX_ENTRIES or not (getattr(a, "dml6", None) or getattr(a, "semantika", None)):
+        return {}
+    sys.path.insert(0, HERE)
+    import zymos
+    aff = os.path.join(ROOT, "build", "myspell", "lt_LT.aff")
+    if not os.path.exists(aff):
+        return {}
+    src = zymos.Sources({"dml": a.dml6, "sem": a.semantika}, ROOT)
+    groups = collections.defaultdict(list)
+    lm = zymos.lemmas_of(src, [stem_of(e) for e in add])
+    for e in add:
+        groups[lm[stem_of(e)]].append(e)
+    # PR gali papildyti esamą šeimą (pvz., tik būtojo laiko įrašu), todėl lyginame visą lemos grupę PR šakoje.
+    # Šaltiniai šeimą sugrupuoja skirtingai (DLKŽ6 kai kurių asmenuojamų formų neturi), todėl jų grupes jungiame.
+    have = collections.defaultdict(set)
+    for k in ("dml", "sem"):
+        for lem in groups:
+            have[lem] |= set(src.groups.get(k, {}).get(lem) or ())
+    own = {lem: tuple(sorted(set(es) | have.get(lem, set()))) for lem, es in groups.items()}
+    corp = [getattr(a, x, None) for x in ("blkt", "knygos", "kiti_path", "dlkz")]
+    files = getattr(a, "lemos_saltinis", None) or []
+    res = zymos.score_all(src, sorted(own), aff, corp, exclude_self=True, extra=own, lemma_files=files)
+    known = zymos.load_lemmas(files, set(own))
+    out = {}
+    for lem, es in groups.items():
+        rows = res.get(lem) or []
+        mine = next((r for r in rows if zymos.key(r[4]) == zymos.key(own[lem])), None)
+        # Kai lemų šaltiniai lemą turi, o įrašas jos antraštės neturi (žudynė vietoj žudynės), taškai nesvarbūs: siūlome variantą su lema.
+        wrong = lem in known and not zymos.has_head(mine[4], lem) if mine else False
+        best = next((r for r in rows if zymos.has_head(r[4], lem)), None) if wrong else (rows[0] if rows else None)
+        if best and mine:
+            for e in es:
+                out[e] = (best, mine, wrong)
+    return out
+
+
+def zymos_better(a, entry):
+    # Kitą žymę siūlome tik tada, kai jos variantas surenka bent dviem taškais daugiau, nes mažesnis skirtumas yra triukšmas.
+    z = (getattr(a, "zymos", None) or {}).get(entry)
+    if not z:
+        return None
+    best, mine, wrong = z
+    import zymos
+    if zymos.key(best[4]) != zymos.key(mine[4]) and (wrong or best[0] - mine[0] >= 2.0):
+        return " ".join(best[4])
+    return None
+
+
 def suggest(fm, stem):
     if not fm or stem not in fm[0]:
         return ""
@@ -744,7 +804,7 @@ DLKZ_ALL = {}
 
 
 def load_dlkz(path, want):
-    # DML6 Hunspell kai kurių DLKŽ žodžių asmenuojamų formų nepriima, o DLKŽ6 ir Jungtinio tekstyno lentelė jas žymi (dlkz 1 ar 2).
+    # DML6 Hunspell kai kurių DLKŽ žodžių asmenuojamų formų nepriima, o DLKŽ6 ir Jungtinio tekstyno lentelė jas žymi (dlkz 1).
     # Nepavykęs atsisiuntimas ištrinamas, todėl be failo ataskaita eina toliau be šios lentelės.
     if not path or not os.path.exists(path):
         return set()
@@ -764,13 +824,14 @@ def read_dlkz(path):
             next(f, None)
             for line in f:
                 p = line.rstrip("\n").split("\t")
-                if len(p) >= 3 and p[2] in ("1", "2"):
+                # Kodas 2 yra vietovardžiai: mažąja raide jų forma gali sutapti su bendriniu žodžiu, todėl jų neimame.
+                if len(p) >= 3 and p[2] == "1":
                     out.add(p[0])
         return out
     # pyarrow lentelę skaito keliomis gijomis, todėl tai kelis kartus greičiau už eilučių ciklą.
     tb = pacsv.read_csv(path, parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False),
                         convert_options=pacsv.ConvertOptions(include_columns=["forma_maz", "dlkz"], column_types={"forma_maz": "string", "dlkz": "string"}))
-    tb = tb.filter(pc.is_in(tb.column("dlkz"), value_set=pa_array(["1", "2"])))
+    tb = tb.filter(pc.is_in(tb.column("dlkz"), value_set=pa_array(["1"])))
     return set(tb.column("forma_maz").to_pylist())
 
 
@@ -1043,12 +1104,14 @@ def cmd_changes(a):
         a.lines = entry_lines(a.base, a.head)
         a.kiti = load_kiti(getattr(a, "kiti_path", None), {w.lower() for w in allf | set(new) | set(lost)})
         a.fmap = flag_maps({"sem": a.semantika, "dml": a.dml6})
+        a.zymos = zymos_suggestions(a, add, big)
         # Dingusios formos irgi galėjo slėpti klaidas, o jų atidengimas yra nauda, todėl kaimynus ieškome abiem kryptimis.
         a.hmap = hide_map(list(new) + list(lost), freq) if freq is not None else None
-        if big and freq is not None:
+        if big:
             # Milijonų formų Hunspell patikra trunka valandą, todėl tikriname BLKT formas, galimai slepiančias klaidas ir kitų formų imtį.
-            # Formos su knygų ar DLKT dažniu turi svorį naudai ir kainai, todėl jas tikriname visas.
-            rest = sorted(w for w in chk if not freq.get(w.lower(), 0) and w.lower() not in a.hmap and w.lower() not in KNYGOS and not DLKT_N.get(w.lower()))
+            # Formos su knygų ar DLKT dažniu turi svorį naudai ir kainai, todėl jas tikriname visas; be BLKT lieka tik imtis.
+            fq, hm = freq or {}, a.hmap or {}
+            rest = sorted(w for w in chk if not fq.get(w.lower(), 0) and w.lower() not in hm and w.lower() not in KNYGOS and not DLKT_N.get(w.lower()))
             chk = (chk - set(rest)) | set(random.Random(0).sample(rest, min(CHECK_SAMPLE, len(rest))))
             a.checked = chk
         # Bendram įvertinimui reikia žinoti, kurias pasikeitusias formas priima Semantika.
@@ -1074,7 +1137,8 @@ def cmd_changes(a):
             a.dicfl = {"+": dic_flags(head), "-": dic_flags(base)}
             # Dingusių formų šaknis imame iš bazės, todėl ir jų šaltinio įrašus skaitome iš bazės failų.
             a.srcent = {"+": source_entries(), "-": source_entries(wt)}
-            a.srclines = {"+": src_lines(ROOT), "-": src_lines(wt)}
+            # Nuoroda veda į PR head versiją, o CI kopija yra sujungimo versija, todėl eilutes skaitome iš head.
+            a.srclines = {"+": src_lines(ROOT, getattr(a, "head", None)), "-": src_lines(wt)}
         print(report(a, add, rem, new, lost, ef, freq, matas, sem, types, totals, dml, load_vlkk(getattr(a, "vlkk", None))))
         if a.pilna:
             with open(a.pilna, "w", encoding="utf-8") as f:
@@ -1263,6 +1327,7 @@ REASONS = {
     "nekenkia": "šaknis ta pati, keičiasi tik žymos; vartojamos formos nesikeičia.",
     "daug nepatvirtintų formų": "atsirado ≥ 100 nepatvirtintų formų, o nauda < 0,025 ppm, todėl pagerėjimo įrodymų per mažai.",
     "maži skaičiai": "dingusios tikros formos tekstynuose nepasitaiko, o kaina < 0,0025 ppm (mažiau nei 10 formų po vieną pavartojimą), todėl skaičiai per maži sprendimui.",
+    "siūloma kita žyma": "DLKŽ6 ar Semantikos analogų įrašai su kita žyme apima daugiau tekstyne rastų formų arba kuria mažiau tuščių formų; patikrinkite siūlymą.",
 }
 
 
@@ -1411,19 +1476,24 @@ SHORT = {
     "slepia klaidas": "slepia", "retas, bet žinomas žodis": "tik Semantika", "retas, klaidų neslepia": "retas, neslepia",
     "niekas nesikeičia": "tvarkymas", "sugadinta eilutė pataisyta": "pataisyta eilutė", "taisymas teisingas": "taisymas",
     "taisymas klaidingas": "blogas taisymas", "gerina": "gerina", "blogina": "blogina", "nekenkia": "nekenkia",
-    "maži skaičiai": "maži skaičiai", "daug nepatvirtintų formų": "daug netikrų",
+    "maži skaičiai": "maži skaičiai", "daug nepatvirtintų formų": "daug netikrų", "siūloma kita žyma": "kita žyma",
 }
-def src_lines(root):
+def src_lines(root, rev=None):
     # Šaltinio įrašų eilutės pagal šaknį, kad ataskaita galėtų rodyti nuorodą į įrašą faile.
     out = collections.defaultdict(list)
     for fn in DICTS:
         p = os.path.join(root, fn)
-        if os.path.exists(p):
+        data = None
+        if rev:
+            r = subprocess.run(["git", "-C", root, "show", f"{rev}:{fn}"], capture_output=True, check=False)
+            data = r.stdout if r.returncode == 0 else None
+        if data is None and os.path.exists(p):
             with open(p, "rb") as f:
-                for i, raw in enumerate(f, 1):
-                    e = decode(raw).split("#")[0].strip()
-                    if e:
-                        out[e.split("/")[0]].append((fn, i, e))
+                data = f.read()
+        for i, raw in enumerate((data or b"").split(b"\n"), 1):
+            e = decode(raw).split("#")[0].strip()
+            if e:
+                out[e.split("/")[0]].append((fn, i, e))
     return out
 
 
@@ -2150,7 +2220,11 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         if k in paired:
             continue
         if k[0] == "+":
-            rows.append((verdict_add(dk), link('+', k[1]), dk, None, hidden(None, dk), signals("+", dk), k[1], ("+", k[1])))
+            v = verdict_add(dk)
+            alt = zymos_better(a, k[1])
+            if alt and v[0] == "✅":
+                v = ("⚠️", "patikrinti", "siūloma kita žyma", f"`{alt}`")
+            rows.append((v, link('+', k[1]), dk, None, hidden(None, dk), signals("+", dk), k[1], ("+", k[1])))
         else:
             rows.append((verdict_rem(dk), link('-', k[1]), dk, None, hidden(dk, None), signals("-", dk), k[1], ("-", k[1])))
     order = {"❌": 0, "⚠️": 1, "✅": 2}
@@ -2258,10 +2332,16 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
             sug_s = suggest(fm.get('sem'), stem_of(entry))
             if not sug_s and d["sem"] and sem is not None:
                 sug_s = other_roots(a, "sem", [w for w in chg if w in sem], stem_of(entry))
+            z = (getattr(a, "zymos", None) or {}).get(entry)
+            # Kai statistinis vertimas žymės nežino, rodome analogų siūlymą, kad langelyje būtų įrašas, ne /?.
+            if z:
+                sug_s = sug_s.replace("`/?`", "`" + " ".join(z[0][4]) + "`")
             s = f"{d['sem']}/{n}{sug_s}" if d["sem"] is not None and n else ""
             dm = ""
             if dml is not None:
                 sug_d = suggest(fm.get('dml'), stem_of(entry))
+                if z:
+                    sug_d = sug_d.replace("`/?`", "`" + " ".join(z[0][4]) + "`")
                 if not sug_d and d["dml6"]:
                     sug_d = other_roots(a, "dml", [w for w in chg if w in dml["forms"]], stem_of(entry))
                 dm = f" {marked(sg['dml6'], str(d['dml6']) + '/' + str(n) + sug_d) if n else ''} |"
@@ -2429,6 +2509,7 @@ def main():
     c.add_argument("--knygos", help="knygų formų lentelė ci-knygos.parquet su ci-knygos.meta.json (rinkinys andriusval/lithuanian-corpora-ci-forms)")
     c.add_argument("--kiti", dest="kiti_path", help="kitų tekstynų formų lentelė ci-kiti.parquet (rinkinys andriusval/lithuanian-corpora-ci-forms)")
     c.add_argument("--dlkz", help="DLKŽ6 ir Jungtinio tekstyno formų lentelė dlkz-formos.tsv.gz (rinkinys andriusval/dml6-hunspell)")
+    c.add_argument("--lemos-saltinis", dest="lemos_saltinis", action="append", default=[], help="lemų sąrašas žymių siūlymui (DLKŽ6 dlkz-lemos.tsv.gz, MATAS ar SIMAS anotacija.parquet); galima kartoti")
     c.add_argument("--vlkk", help="VLKK neteiktinų žodžių lentelė neteiktini.tsv.gz (rinkinys andriusval/vlkk-language-errors)")
     c.add_argument("--pr-url", dest="pr_url", help="PR adresas, kad įrašai būtų nuorodos į jų eilutes")
     c.add_argument("--head", help="PR šakos versija, kad nuorodų eilutės sutaptų su „Files changed“")
