@@ -321,6 +321,8 @@ def load_lemmas(paths, wanted):
     # Lemų šaltiniai (DLKŽ6, MATAS, SIMAS) rodo, kokia antraštė yra žodyno lema, todėl skaitome tik stulpelį lema.
     out = set()
     for p in paths:
+        if p and p.endswith(".tsv.gz") and os.path.exists(p[: -len(".tsv.gz")] + ".parquet"):
+            p = p[: -len(".tsv.gz")] + ".parquet"
         if not p or not os.path.exists(p):
             continue
         if p.endswith(".parquet"):

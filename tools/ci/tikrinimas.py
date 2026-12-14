@@ -756,10 +756,25 @@ def pa_array(xs):
     return pa.array(xs, type=pa.string())
 
 
+def parquet_of(path):
+    # Tą pačią lentelę parquet formatu pyarrow skaito greičiau ir tik reikalingais stulpeliais, todėl ją renkamės, kai ji yra šalia.
+    if path and path.endswith(".tsv.gz") and os.path.exists(path[: -len(".tsv.gz")] + ".parquet"):
+        return path[: -len(".tsv.gz")] + ".parquet"
+    return path
+
+
 def load_matas(path):
+    path = parquet_of(path)
     if not path or not os.path.exists(path):
         return None
     words = collections.Counter()
+    if path.endswith(".parquet"):
+        import pyarrow.parquet as pq
+        t = pq.read_table(path, columns=["forma_maz", "kiekis"]).group_by("forma_maz").aggregate([("kiekis", "sum")])
+        for w, n in zip(t["forma_maz"].to_pylist(), t["kiekis_sum"].to_pylist(), strict=True):
+            if w:
+                words[w.lower()] += int(n or 0)
+        return words
     if path.endswith(".zip"):
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
@@ -804,6 +819,7 @@ DLKZ_ALL = {}
 
 
 def load_dlkz(path, want):
+    path = parquet_of(path)
     # DML6 Hunspell kai kurių DLKŽ žodžių asmenuojamų formų nepriima, o DLKŽ6 ir Jungtinio tekstyno lentelė jas žymi (dlkz 1).
     # Nepavykęs atsisiuntimas ištrinamas, todėl be failo ataskaita eina toliau be šios lentelės.
     if not path or not os.path.exists(path):
@@ -815,20 +831,14 @@ def load_dlkz(path, want):
 
 
 def read_dlkz(path):
-    try:
-        import pyarrow.compute as pc
-        from pyarrow import csv as pacsv
-    except ImportError:
-        out = set()
-        with gzip.open(path, "rt", encoding="utf-8") as f:
-            next(f, None)
-            for line in f:
-                p = line.rstrip("\n").split("\t")
-                # Kodas 2 yra vietovardžiai: mažąja raide jų forma gali sutapti su bendriniu žodžiu, todėl jų neimame.
-                if len(p) >= 3 and p[2] == "1":
-                    out.add(p[0])
-        return out
-    # pyarrow lentelę skaito keliomis gijomis, todėl tai kelis kartus greičiau už eilučių ciklą.
+    import pyarrow.compute as pc
+    # Kodas 2 yra vietovardžiai: mažąja raide jų forma gali sutapti su bendriniu žodžiu, todėl imame tik kodą 1.
+    if path.endswith(".parquet"):
+        import pyarrow.parquet as pq
+        tb = pq.read_table(path, columns=["forma_maz", "dlkz"])
+        tb = tb.filter(pc.equal(tb.column("dlkz"), 1))
+        return set(tb.column("forma_maz").to_pylist())
+    from pyarrow import csv as pacsv
     tb = pacsv.read_csv(path, parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False),
                         convert_options=pacsv.ConvertOptions(include_columns=["forma_maz", "dlkz"], column_types={"forma_maz": "string", "dlkz": "string"}))
     tb = tb.filter(pc.is_in(tb.column("dlkz"), value_set=pa_array(["1"])))
@@ -837,9 +847,17 @@ def read_dlkz(path):
 
 def load_vlkk(path):
     # VLKK neteiktinas žodis nėra atmetimo priežastis, todėl sąrašas naudojamas tik žymai ir REP pasiūlymui.
+    path = parquet_of(path)
     if not path or not os.path.exists(path):
         return None
     out = {}
+    if path.endswith(".parquet"):
+        import pyarrow.parquet as pq
+        t = pq.read_table(path, columns=["forma_maz", "statusas", "teiktina", "saltinis", "zodziu"]).to_pylist()
+        for r in t:
+            if r["zodziu"] == 1 and r["forma_maz"]:
+                out.setdefault(r["forma_maz"], (r["statusas"] or "", r["teiktina"] or "", r["saltinis"] or ""))
+        return out
     op = gzip.open if path.endswith(".gz") else open
     with op(path, "rt", encoding="utf-8") as f:
         rd = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
@@ -2508,9 +2526,9 @@ def main():
     c.add_argument("--dml6", help="DLKŽ6 Hunspell žodyno kelias be plėtinio, pvz. .../lt_LT_DML6")
     c.add_argument("--knygos", help="knygų formų lentelė ci-knygos.parquet su ci-knygos.meta.json (rinkinys andriusval/lithuanian-corpora-ci-forms)")
     c.add_argument("--kiti", dest="kiti_path", help="kitų tekstynų formų lentelė ci-kiti.parquet (rinkinys andriusval/lithuanian-corpora-ci-forms)")
-    c.add_argument("--dlkz", help="DLKŽ6 ir Jungtinio tekstyno formų lentelė dlkz-formos.tsv.gz (rinkinys andriusval/dml6-hunspell)")
-    c.add_argument("--lemos-saltinis", dest="lemos_saltinis", action="append", default=[], help="lemų sąrašas žymių siūlymui (DLKŽ6 dlkz-lemos.tsv.gz, MATAS ar SIMAS anotacija.parquet); galima kartoti")
-    c.add_argument("--vlkk", help="VLKK neteiktinų žodžių lentelė neteiktini.tsv.gz (rinkinys andriusval/vlkk-language-errors)")
+    c.add_argument("--dlkz", help="DLKŽ6 ir Jungtinio tekstyno formų lentelė dlkz-formos.parquet (rinkinys andriusval/dml6-hunspell)")
+    c.add_argument("--lemos-saltinis", dest="lemos_saltinis", action="append", default=[], help="lemų sąrašas žymių siūlymui (DLKŽ6 dlkz-lemos.parquet, MATAS ar SIMAS anotacija.parquet); galima kartoti")
+    c.add_argument("--vlkk", help="VLKK neteiktinų žodžių lentelė neteiktini.parquet (rinkinys andriusval/vlkk-language-errors)")
     c.add_argument("--pr-url", dest="pr_url", help="PR adresas, kad įrašai būtų nuorodos į jų eilutes")
     c.add_argument("--head", help="PR šakos versija, kad nuorodų eilutės sutaptų su „Files changed“")
     c.add_argument("--run-url", dest="run_url", help="CI darbo adresas, kur yra visa ataskaita ir CSV")
