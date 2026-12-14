@@ -6,12 +6,28 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DICTS = ["lietuviu." + x for x in ["zodziai", "jargon", "vardai", "veiksmazodziai", "ivpk", "ivairus", "teise"]]
+
+
+def makefile_dicts(root, fallback):
+    # Žodyno failų sąrašas yra Makefile kintamasis DICTS, todėl naujas failas (pvz., lietuviu.teise) pastebimas be įrankio pakeitimo.
+    try:
+        with open(os.path.join(root, "Makefile"), encoding="utf-8") as f:
+            text = f.read().replace("\\\n", " ")
+    except OSError:
+        return fallback
+    m = re.search(r"^DICTS\s*:?=(.*)$", text, re.MULTILINE)
+    found = m.group(1).split() if m else []
+    return found + [d for d in fallback if d not in found] if found else fallback
+
+
+DICTS = makefile_dicts(ROOT, DICTS)
 ENV = dict(os.environ, LC_ALL="C.UTF-8")
 ANALOGS = 6
 JOBS = max(1, min(8, os.cpu_count() or 1))
@@ -20,8 +36,8 @@ MIN_SUFFIX = 2
 EMPTY_COST = 0.01
 # DLKŽ6 priima ir nevartojamas ne- formas, todėl jo patvirtinimas tik šiek tiek atsveria tuščių formų kainą.
 DML_WEIGHT = 0.05
-# Pakeistas ne- variantas laimi tik pridėjęs bent porą rastų formų, nes ne- daiktavardžiai ir būdvardžiai dažnai sutampa su kitais žodžiais.
-TOGGLE_COST = 1.5
+# Pakeistas ne- variantas laimi tik pridėjęs kelias rastas formas, nes be tekstynų įrodymo N lemia analogų įprotis.
+TOGGLE_COST = 4
 # Analogų balsai tik išskiria beveik lygius variantus, nes tekstynų įrodymas svarbesnis už įprotį.
 VOTE = 0.1
 # Forma rasta, kai ją turi du tekstynai arba vienas bent 20 kartų, nes pavienės vietos gali būti OCR ar rašybos klaidos.
@@ -142,7 +158,9 @@ class Sources:
                 if h in self.flags[k]:
                     continue
                 for lemma in ls:
-                    g[lemma].update(by_head[h])
+                    # Veiksmažodžio įrašas (judėjo/P) priklauso tik veiksmažodžio lemai, ne daiktavardžiui, su kurio forma sutampa.
+                    es = [e for e in by_head[h] if lemma.endswith(("ti", "tis")) or not set(e.partition("/")[2]) & set("TEPY")]
+                    g[lemma].update(es)
             for h in heads:
                 if h in self.flags[k]:
                     g[h].update(by_head[h])
@@ -155,6 +173,8 @@ class Sources:
                     idx[frozenset(fs)].append(w)
             self.by_flag[k] = idx
         self.lemmas = sorted({w for g in self.groups.values() for w in g})
+        self.heads = set(heads)
+        self.entries = set(entries)
 
 
 def common_suffix(a, b):
@@ -421,12 +441,14 @@ VERB_PFX = dict(zip("abcdefghijklmnopqrstuvwx", ["ap", "at", "į", "iš", "nu", 
 LEMMA_PFX = {"", "ne", "nebe", "be", "te", "tebe"} | set(VERB_PFX.values()) | {"ne" + p for p in VERB_PFX.values()}
 
 
-def own_lemma(stems_, heads):
+def own_lemma(stems_, heads, pfx=LEMMA_PFX, separate=frozenset()):
     for s in stems_:
         s = s.lower()
         for h in heads:
             for base in (h, h + "s"):
-                if s.endswith(base) and s[: len(s) - len(base)] in LEMMA_PFX:
+                p = s[: len(s) - len(base)]
+                # Savarankiškas ne- žodis (nekaltybė prie kaltybė) yra kita lema, todėl jo formos šiai lemai nepriklauso.
+                if s.endswith(base) and p in pfx and not (p and s in separate):
                     return True
     return False
 
@@ -567,14 +589,18 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
     out = {}
     dml_lemmas = src.flags.get("dml", {})
 
+    # Ne- žodis, kurį žodynas jau turi kaip atskirą įrašą (nekaltybė), nėra mūsų N žymės forma; DLKŽ ne- būdvardžiai tokiais nelaikomi.
+    ne_words = {p + e.partition("/")[0].lower() for cs in cands.values() for c in cs for e in c for p in ("ne", "nebe")}
+    separate = frozenset(ne_words & {h.lower() for h in src.heads})
+
     def weight(w, lem, heads, in_dml):
         al = ann.form_lemmas.get(w.lower())
-        if al and own_lemma(al, heads):
+        if al and own_lemma(al, heads, separate=separate):
             return 1
         if not found(seen, w):
             return 0
         other_ann = al is not None and lem in ann.lemmas
-        other_src = bool(sst.get(w)) and not own_lemma(sst[w], heads)
+        other_src = bool(sst.get(w)) and not own_lemma(sst[w], heads, separate=separate)
         if other_ann or other_src or (in_dml and w not in dml):
             return NONNORM_WEIGHT
         return 1
@@ -587,8 +613,11 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
             heads = {lem} | {e.partition("/")[0].lower() for e in c}
             ws = {w: weight(w, lem, heads, in_dml) for w in fs}
             att = sum(ws.values())
-            norm = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads))
-            empty = len(fs) - att - norm
+            # Šaltiniai ne- formas priima beveik visiems žodžiams, todėl norminėmis laikome tik formas be priešdėlio, o N sprendžia tekstynai.
+            norm = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, pfx={""}))
+            # Šaltinių priimtos priešdėlinės formos be tekstynų įrodymo yra neutralios: N ir priešdėlius tada lemia analogai.
+            neutral = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, separate=separate)) - norm
+            empty = len(fs) - att - norm - neutral
             toggled = all(x.endswith("±N") for x in why)
             rows.append((round(att, 2) + DML_WEIGHT * norm - EMPTY_COST * empty + VOTE * len(why) - TOGGLE_COST * toggled, att, norm, empty, c, why))
         rows.sort(key=lambda r: (-r[0], r[3], r[4]))

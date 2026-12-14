@@ -30,6 +30,20 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DICTS = ["lietuviu." + x for x in ["zodziai", "jargon", "vardai", "veiksmazodziai", "ivpk", "ivairus"]]
 
 
+def makefile_dicts(root, fallback):
+    # Žodyno failų sąrašas yra Makefile kintamasis DICTS, todėl naujas failas (pvz., lietuviu.teise) pastebimas be įrankio pakeitimo.
+    try:
+        with open(os.path.join(root, "Makefile"), encoding="utf-8") as f:
+            text = f.read().replace("\\\n", " ")
+    except OSError:
+        return fallback
+    m = re.search(r"^DICTS\s*:?=(.*)$", text, re.MULTILINE)
+    found = m.group(1).split() if m else []
+    return found + [d for d in fallback if d not in found] if found else fallback
+
+
+DICTS = makefile_dicts(ROOT, DICTS)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -600,6 +614,9 @@ def zymos_run(a, add, big):
         # Kai lemų šaltiniai lemą turi, o įrašas jos antraštės neturi (žudynė vietoj žudynės), taškai nesvarbūs: siūlome variantą su lema.
         wrong = lem in known and not zymos.has_head(mine[4], lem) if mine else False
         best = next((r for r in rows if zymos.has_head(r[4], lem)), None) if wrong else (rows[0] if rows else None)
+        # Siūlymo įrašai, kuriuos žodynas jau turi (pvz., vyriškoji giminė tame pačiame PR), nėra skirtumas.
+        if best and mine and set(best[4]) <= set(mine[4]) | src.entries:
+            best = mine
         if best and mine:
             for e in es:
                 out[e] = (best, mine, wrong)
@@ -2320,7 +2337,7 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         L += [hdr, "|" + "---|" * (hdr.count("|") - 1)]
         head_len = len(L)
         changed_all = set(new) | set(lost)
-        for (icon, word, label, _extra), what, d, old, hid, sg, entry, _ in mrows:
+        for (icon, word, label, extra), what, d, old, hid, sg, entry, _ in mrows:
             n = d["n"]
             formu = spaced(n)
             # Taisymui rodoma ir sena reikšmė, kad matytųsi, kuri rašyba vartojama.
@@ -2331,6 +2348,9 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
                 return v
             # Kodėl langelyje tik trumpa priežastis; dublio priežastis veda į kitą įrašą su ta pačia šaknimi.
             why = dup_link(a, SHORT.get(label, label), label, entry, what)
+            # Siūlomą žymą rodome langelyje, nes be jos žmogus nežino, ką tikrinti.
+            if label == "siūloma kita žyma" and extra:
+                why += f": {extra}"
             v = d.get("vlkk")
             if v:
                 # Teiktina forma rodoma atskirai nuo priežasties, kad neatrodytų kaip atmetimo priežastis.
