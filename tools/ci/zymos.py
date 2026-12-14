@@ -38,6 +38,8 @@ EMPTY_COST = 0.01
 DML_WEIGHT = 0.05
 # Pakeistas ne- variantas laimi tik pridėjęs kelias rastas formas, nes be tekstynų įrodymo N lemia analogų įprotis.
 TOGGLE_COST = 4
+# Ne daiktavardžio N sprendžia šaltinių ne- formos, todėl pakeitimui užtenka mažesnio pranašumo.
+ADJ_TOGGLE_COST = 1.5
 # Analogų balsai tik išskiria beveik lygius variantus, nes tekstynų įrodymas svarbesnis už įprotį.
 VOTE = 0.1
 # Forma rasta, kai ją turi du tekstynai arba vienas bent 20 kartų, nes pavienės vietos gali būti OCR ar rašybos klaidos.
@@ -613,13 +615,14 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
             heads = {lem} | {e.partition("/")[0].lower() for e in c}
             ws = {w: weight(w, lem, heads, in_dml) for w in fs}
             att = sum(ws.values())
-            # Šaltiniai ne- formas priima beveik visiems žodžiams, todėl norminėmis laikome tik formas be priešdėlio, o N sprendžia tekstynai.
-            norm = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, pfx={""}))
-            # Šaltinių priimtos priešdėlinės formos be tekstynų įrodymo yra neutralios: N ir priešdėlius tada lemia analogai.
-            neutral = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, separate=separate)) - norm
-            empty = len(fs) - att - norm - neutral
+            # Būdvardžiui ir veiksmažodžiui šaltinių priešdėlinės formos yra įrodymas; daiktavardžiui jos tik neutralios, nes ne- daiktavardžiai reti.
+            adj = not all(set(e.partition("/")[2]) <= set("DN") for e in c)
+            src_ok = sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, separate=separate))
+            norm = src_ok if adj else sum(1 for w in fs if not ws[w] and own_lemma(sst.get(w, ()), heads, pfx={""}))
+            empty = len(fs) - att - src_ok
             toggled = all(x.endswith("±N") for x in why)
-            rows.append((round(att, 2) + DML_WEIGHT * norm - EMPTY_COST * empty + VOTE * len(why) - TOGGLE_COST * toggled, att, norm, empty, c, why))
+            cost = ADJ_TOGGLE_COST if adj else TOGGLE_COST
+            rows.append((round(att, 2) + DML_WEIGHT * norm - EMPTY_COST * empty + VOTE * len(why) - cost * toggled, att, norm, empty, c, why))
         rows.sort(key=lambda r: (-r[0], r[3], r[4]))
         out[lem] = rows
     return out
