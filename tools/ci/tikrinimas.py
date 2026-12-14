@@ -1,12 +1,33 @@
 #!/usr/bin/env python3
 """Žodyno patikros CI darbui: failai (šaltinių patikra) ir pakeitimai (formų ataskaita)."""
 
-import argparse, collections, csv, gzip, hashlib, io, os, random, re, shutil, subprocess, sys, tempfile, time, urllib.parse, zipfile
+import argparse
+import collections
+import concurrent.futures
+import csv
+import glob
+import gzip
+import hashlib
+import io
+import json
+import math
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import zipfile
+from decimal import Decimal
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
-DICTS = ["lietuviu." + x for x in "zodziai jargon vardai veiksmazodziai ivpk ivairus".split()]
+DICTS = ["lietuviu." + x for x in ["zodziai", "jargon", "vardai", "veiksmazodziai", "ivpk", "ivairus"]]
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,10 +60,14 @@ def hunspell_mem(dic):
     # Atskiras Python procesas, nes RUSAGE_CHILDREN rodo didžiausią visų baigtų vaikų atmintį, o reikia tik šio Hunspell.
     code = ("import resource, subprocess, sys; subprocess.run(sys.argv[1:], input=b'', capture_output=True); "
             "print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)")
-    try:
-        return int(run([sys.executable, "-c", code, "hunspell", "-i", "UTF-8", "-d", dic, "-l"]).split()[0]) * 1024
-    except (subprocess.CalledProcessError, ValueError, IndexError):
-        return None
+    # Vienas matavimas svyruoja ±0,2 MB, todėl imame mažiausią iš trijų.
+    out = []
+    for _ in range(3):
+        try:
+            out.append(int(run([sys.executable, "-c", code, "hunspell", "-i", "UTF-8", "-d", dic, "-l"]).split()[0]) * 1024)
+        except (subprocess.CalledProcessError, ValueError, IndexError):
+            pass
+    return min(out) if out else None
 
 
 def decode(b):
@@ -54,7 +79,7 @@ def decode(b):
 
 
 def git_show(ref, path):
-    p = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, cwd=ROOT)
+    p = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, check=False, cwd=ROOT)
     return decode(p.stdout) if p.returncode == 0 else None
 
 
@@ -63,15 +88,15 @@ def resolve_base(ref):
         return ref
     # Po force push senojo commit'o klone nėra, bet GitHub jį dažnai dar atiduoda pagal SHA.
     if ref and re.fullmatch(r"[0-9a-f]{40}", ref) and set(ref) != {"0"}:
-        subprocess.run(["git", "fetch", "-q", "origin", ref], capture_output=True, cwd=ROOT)
+        subprocess.run(["git", "fetch", "-q", "origin", ref], capture_output=True, check=False, cwd=ROOT)
         if valid_ref(ref):
             return ref
     # Pirmas šakos push neturi bazės, todėl imame atšakojimo tašką nuo master.
     for m in ("origin/master", "master"):
         if valid_ref(m):
-            p = subprocess.run(["git", "merge-base", "HEAD", m], capture_output=True, text=True, cwd=ROOT)
+            p = subprocess.run(["git", "merge-base", "HEAD", m], capture_output=True, text=True, check=False, cwd=ROOT)
             mb = p.stdout.strip() if p.returncode == 0 else ""
-            head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+            head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False, cwd=ROOT).stdout.strip()
             if mb and mb != head:
                 return mb
             # Pačiame master (pvz., po force push) atšakojimo taškas yra HEAD, o su juo patikra nieko nerastų.
@@ -87,24 +112,35 @@ def build_head():
     return os.path.join(ROOT, "build", "myspell", "lt_LT")
 
 
+def read_file(p, mode="r"):
+    # Failą skaitome per with, kad jis būtų uždarytas iškart, o ne tik šiukšlių surinkėjui.
+    with open(p, mode, **({} if "b" in mode else {"encoding": "utf-8"})) as f:
+        return f.read()
+
+
+def write_file(p, s):
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(s)
+
+
 def valid_ref(ref):
     return bool(ref) and not set(ref) <= {"0"} and subprocess.run(
-        ["git", "rev-parse", "--verify", "-q", ref + "^{commit}"], capture_output=True, cwd=ROOT).returncode == 0
+        ["git", "rev-parse", "--verify", "-q", ref + "^{commit}"], capture_output=True, check=False, cwd=ROOT).returncode == 0
 
 
 def aff_flags(text):
-    return set(re.findall(r"^\s*flag\s+\*?(\S):", text, re.M))
+    return set(re.findall(r"^\s*flag\s+\*?(\S):", text, re.MULTILINE))
 
 
 def aff_rules(aff, conf):
     # Sąlygas imame iš myspell formos, nes ją sukuria tas pats konverteris, kurį naudoja make myspell.
     with tempfile.TemporaryDirectory() as d:
         pa, pc = os.path.join(d, "a.aff"), os.path.join(d, "c.aff")
-        open(pa, "w", encoding="utf-8").write(aff)
-        open(pc, "w", encoding="utf-8").write(conf)
+        write_file(pa, aff)
+        write_file(pc, conf)
         # Laikiną failą rašome UTF-8, todėl -d nurodo tai net tada, kai senos bazės antraštėje parašyta ISO-8859-13.
         p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "ispell2myspell.py"), "-c", pc, "-d", "UTF-8", "-e", "UTF-8", "-s", pa],
-                           capture_output=True, cwd=ROOT)
+                           capture_output=True, check=False, cwd=ROOT)
     if p.returncode != 0:
         return None
     rules = collections.defaultdict(list)
@@ -169,14 +205,14 @@ def problems(name, raw, flags, rules=None):
         if len(parts) > 1 and not parts[1].startswith("#"):
             out.append(((name, "šiukšlės", s), f"{where}: po įrašo ne komentaras: {s}"))
         w, _, fl = e.partition("/")
-        bad = sorted(set(c for c in fl if c not in flags))
+        bad = sorted({c for c in fl if c not in flags})
         if bad:
             out.append(((name, "žymė", e), f"{where}: nežinoma žymė {''.join(bad)}: {e}"))
-        unfit = sorted(set(c for c in fl if rules and c in rules and not fits(w, rules[c])))
+        unfit = sorted({c for c in fl if rules and c in rules and not fits(w, rules[c])})
         if unfit:
             out.append(((name, "netinka", e), f"{where}: žymė {''.join(unfit)} netinka žodžiui (nesukuria formų): {e}"))
         ok = OK_FOREIGN if name in FOREIGN_OK else OK_CHARS
-        odd = sorted(set(c for c in w if c not in ok))
+        odd = sorted({c for c in w if c not in ok})
         if odd:
             out.append(((name, "simbolis", e), f"{where}: neleistinas simbolis {''.join(odd)!r}: {e}"))
         seen[e] += 1
@@ -185,22 +221,91 @@ def problems(name, raw, flags, rules=None):
     return out
 
 
+HCACHE = {"dir": None, "dics": set(), "mem": {}, "lock": threading.Lock()}
+# Viena Hunspell dalis turi būti pakankamai didelė, kad žodyno įkėlimas (0,1 s) būtų nereikšmingas.
+HUNSPELL_CHUNK = 20000
+
+
+def hunspell_raw(dic, words):
+    # -l grąžina žodžius, kurių žodynas nepriima; Hunspell naudoja vieną branduolį, todėl formas dalijame kelioms programoms.
+    n = min(os.cpu_count() or 1, math.ceil(len(words) / HUNSPELL_CHUNK))
+    if n <= 1:
+        return set(run(["hunspell", "-i", "UTF-8", "-d", dic, "-l"], "\n".join(words) + "\n").split())
+    parts = [words[i::n] for i in range(n)]
+    with concurrent.futures.ThreadPoolExecutor(n) as ex:
+        outs = ex.map(lambda p: run(["hunspell", "-i", "UTF-8", "-d", dic, "-l"], "\n".join(p) + "\n"), parts)
+        return {w for o in outs for w in o.split()}
+
+
+def dic_key(dic):
+    h = hashlib.sha256()
+    for ext in (".dic", ".aff"):
+        with open(dic + ext, "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:16]
+
+
+def hunspell_cache(dic):
+    # Prisegto žodyno atsakymas formai nesikeičia, todėl jį laikome podėlyje; kiekvienas procesas rašo savo failą, kad lygiagretūs paleidimai nesimaišytų.
+    with HCACHE["lock"]:
+        if dic in HCACHE["mem"]:
+            return HCACHE["mem"][dic]
+        key = dic_key(dic)
+        mem = {}
+        for p in glob.glob(os.path.join(HCACHE["dir"], f"hunspell-{key}-*.tsv")):
+            with open(p, encoding="utf-8") as f:
+                for line in f:
+                    w, _, r = line.rstrip("\n").rpartition("\t")
+                    if w:
+                        mem[w] = r == "1"
+        HCACHE["mem"][dic] = (mem, os.path.join(HCACHE["dir"], f"hunspell-{key}-{os.getpid()}.tsv"), threading.Lock())
+        return HCACHE["mem"][dic]
+
+
+def hunspell_prune(d, dics):
+    # Senų žodynų versijų atsakymai nebereikalingi, o vieno žodyno failai sujungiami, kad podėlis neaugtų be ribų.
+    keep = {dic_key(x) for x in dics}
+    for p in glob.glob(os.path.join(d, "hunspell-*-*.tsv")):
+        if os.path.basename(p).split("-")[1] not in keep:
+            os.remove(p)
+    for k in keep:
+        ps = sorted(glob.glob(os.path.join(d, f"hunspell-{k}-*.tsv")))
+        if len(ps) > 8:
+            out = os.path.join(d, f"hunspell-{k}-0.tsv.tmp")
+            with open(out, "w", encoding="utf-8") as g:
+                for p in ps:
+                    with open(p, encoding="utf-8") as f:
+                        shutil.copyfileobj(f, g)
+            for p in ps:
+                os.remove(p)
+            os.replace(out, out[:-4])
+
+
 def hunspell_list(dic, words):
-    # -l grąžina žodžius, kurių žodynas nepriima.
-    words = list(words)
+    words = list(dict.fromkeys(words))
     if not words:
         return set()
-    return set(run(["hunspell", "-i", "UTF-8", "-d", dic, "-l"], "\n".join(words) + "\n").split()) & set(words)
+    if not HCACHE["dir"] or dic not in HCACHE["dics"]:
+        return hunspell_raw(dic, words) & set(words)
+    mem, path, lock = hunspell_cache(dic)
+    todo = [w for w in words if w not in mem]
+    if todo:
+        rej = hunspell_raw(dic, todo)
+        with lock:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("".join(f"{w}\t{1 if w in rej else 0}\n" for w in todo))
+            mem.update((w, w in rej) for w in todo)
+    return {w for w in words if mem[w]}
 
 
 def cmd_files(a):
-    aff = open(os.path.join(ROOT, "lietuviu.aff"), encoding="utf-8").read()
-    conf = open(os.path.join(ROOT, "etc", "myspell", "myspell.aff"), encoding="utf-8").read()
+    aff = read_file(os.path.join(ROOT, "lietuviu.aff"))
+    conf = read_file(os.path.join(ROOT, "etc", "myspell", "myspell.aff"))
     flags = aff_flags(aff)
     rules = aff_rules(aff, conf)
     now = []
     for d in DICTS:
-        now += problems(d, open(os.path.join(ROOT, d), "rb").read(), flags, rules)
+        now += problems(d, read_file(os.path.join(ROOT, d), "rb"), flags, rules)
     old, brules = set(), None
     base = resolve_base(a.base)
     if base:
@@ -209,7 +314,7 @@ def cmd_files(a):
         brules = aff_rules(baff, git_show(base, "etc/myspell/myspell.aff") or conf) if baff else None
         for d in DICTS:
             # Bazės failą duodame baitais, kad ir ten būtų užfiksuota koduotės problema, jei ji jau buvo.
-            p = subprocess.run(["git", "show", f"{base}:{d}"], capture_output=True, cwd=ROOT)
+            p = subprocess.run(["git", "show", f"{base}:{d}"], capture_output=True, check=False, cwd=ROOT)
             if p.returncode == 0:
                 old |= {k for k, _ in problems(d, p.stdout, bflags, brules)}
                 old |= {k for k, _ in problems(d, decode(p.stdout), bflags, brules)}
@@ -230,8 +335,8 @@ def cmd_files(a):
         dic = None
         errors.append("make myspell nepavyko: " + ((e.stderr or "") + (e.stdout or ""))[-500:].strip())
     if dic:
-        good = [w for w in open(os.path.join(HERE, "teisingi.txt"), encoding="utf-8").read().split() if w]
-        bad = [w for w in open(os.path.join(HERE, "klaidingi.txt"), encoding="utf-8").read().split() if w]
+        good = [w for w in read_file(os.path.join(HERE, "teisingi.txt")).split() if w]
+        bad = [w for w in read_file(os.path.join(HERE, "klaidingi.txt")).split() if w]
         rej = hunspell_list(dic, good)
         errors += [f"teisingas žodis atmestas: {w}" for w in good if w in rej]
         rej = hunspell_list(dic, bad)
@@ -255,12 +360,12 @@ def build_base(ref, tmp):
 
 def to_utf8(prefix):
     # Senesnis master kūrė ISO-8859-13 žodyną be SET eilutės, todėl jį perrašome į UTF-8.
-    aff = open(prefix + ".aff", "rb").read()
-    if re.search(rb"^SET\s+UTF-8", aff, re.M):
+    aff = read_file(prefix + ".aff", "rb")
+    if re.search(rb"^SET\s+UTF-8", aff, re.MULTILINE):
         return
-    text = re.sub(r"^SET\s+\S+\n", "", decode(aff), flags=re.M)
-    open(prefix + ".aff", "w", encoding="utf-8").write("SET UTF-8\n" + text)
-    open(prefix + ".dic", "w", encoding="utf-8").write(decode(open(prefix + ".dic", "rb").read()))
+    text = re.sub(r"^SET\s+\S+\n", "", decode(aff), flags=re.MULTILINE)
+    write_file(prefix + ".aff", "SET UTF-8\n" + text)
+    write_file(prefix + ".dic", decode(read_file(prefix + ".dic", "rb")))
 
 
 def forms(dic_prefix, out, cache=None):
@@ -305,10 +410,15 @@ BIG_CHANGE = 1000000
 CHECK_SAMPLE = 50000
 
 
-def comm(flag, a, b):
-    # Eilutės su tarpais nėra viena forma, o hunspell -l jas skaidytų į dalis.
-    out = run(["comm", flag, a, b], env=dict(os.environ, LC_ALL="C")).split("\n")
-    return [w for w in out if w and not any(c.isspace() for c in w)]
+def comm_both(a, b):
+    # Vienas comm perskaito abu didelius failus vieną kartą: be tabuliacijos eilutė yra tik a, su ja – tik b.
+    new, lost = [], []
+    for line in run(["comm", "-3", a, b], env=dict(os.environ, LC_ALL="C")).split("\n"):
+        w, out = (line[1:], new) if line.startswith("\t") else (line, lost)
+        # Eilutės su tarpais nėra viena forma, o hunspell -l jas skaidytų į dalis.
+        if w and not any(c.isspace() for c in w):
+            out.append(w)
+    return new, lost
 
 
 def stems(dic, words):
@@ -329,13 +439,186 @@ DOK = TYPES.index("dok")
 PPM_FREQUENT, PPM_USED, PPM_RARE = 1.0, 0.1, 0.01
 # Tekstų rūšis laikoma šaltiniu, kai įrašo formos joje pasitaiko bent tiek kartų.
 SOURCE_MIN = 10
+# Maži tekstynai (MATAS, KLASIUS, LKI) turi < 2 mln. žodžių, todėl juose užtenka dviejų pavartojimų.
+SMALL_MIN = 2
+def spaced(n):
+    # Tūkstančius skiriame tarpais, kaip ir dydžio lentelėje.
+    return f"{n:,}".replace(",", " ")
+
+
+def fppm(x, n=3):
+    # Laipsnio rodiklis (1,13e+03) skaitytojui neaiškus, todėl skaičių rašome be jo, o tūkstančius skiriame tarpais.
+    s = format(Decimal(f"{x:.{n}g}"), "f")
+    i, _, f = s.partition(".")
+    # Ataskaita lietuviška, todėl dešimtainis skyriklis yra kablelis.
+    return spaced(int(i)) if abs(x) >= 1000 else (i + "," + f if f else i)
+
+
+def kiek(n, one, few, many):
+    # Lietuvių kalboje daiktavardžio forma po skaičiaus priklauso nuo paskutinių skaitmenų.
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    return few if 2 <= n % 10 <= 9 and not 12 <= n % 100 <= 19 else many
+
+
 STRIP = str.maketrans("ąčęėįšųūž", "aceeisuuz")
+
+
+YEARS = list(range(1990, 2027))
+RECENT = 5
+YEAR_MIN_WORDS = 10_000_000
+# Metų dažniai ir tekstų skaičiai reikalingoms formoms ir visų formų metų sumos; juos užpildo tik ci-formos lentelė.
+BLKT_YEARS, YEAR_TOTALS = {}, []
+
+
+BLKT_META = {}
+
+
+KNYGOS, KNYGOS_TOT = {}, {}
+# BLKT tekstų skaičius (derived/dokumentai.parquet, revizija 18dc052); CI jo neatsisiunčia, todėl jis įrašytas čia.
+BLKT_DOCS = 8438155
+NAUJI_METAI = 2016
+
+
+def read_dic(dic):
+    # Žymų numeriai yra AF sąrašo indeksai, kurie skiriasi tarp žodynų, todėl juos verčiame į tikrąsias žymes.
+    if not dic or not os.path.exists(dic + ".dic"):
+        return None
+    af = []
+    if os.path.exists(dic + ".aff"):
+        with open(dic + ".aff", encoding="utf-8", errors="replace") as f:
+            rows = [line.split() for line in f if line.startswith("AF ")]
+        af = [r[1] for r in rows[1:] if len(r) > 1] if rows and len(rows[0]) > 1 and rows[0][1].isdigit() else [r[1] for r in rows if len(r) > 1]
+    their = collections.defaultdict(list)
+    with open(dic + ".dic", encoding="utf-8", errors="replace") as f:
+        next(f, None)
+        for line in f:
+            s, _, fl = line.split("\t")[0].strip().partition("/")
+            if s:
+                if fl.isdigit() and af and 0 < int(fl) <= len(af):
+                    fl = af[int(fl) - 1]
+                their[s].append(fl)
+    return their
+
+
+def flag_maps(dics):
+    # Kaip ~/ispell konverteris: kito žodyno žymes verčiame į mūsų žymes pagal bendrų šaknų dažniausią porą.
+    ours = collections.defaultdict(set)
+    for fn in DICTS:
+        p = os.path.join(ROOT, fn)
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                for raw in f:
+                    e = decode(raw).split("#")[0].strip()
+                    if e:
+                        s, _, fl = e.partition("/")
+                        ours[s].add(fl)
+    out = {}
+    for k, v in dics.items():
+        their = read_dic(v)
+        if their is None:
+            out[k] = None
+            continue
+        # Kiekvienam žodynui atskira lentelė, nes jų .aff žymių numeriai reiškia skirtingas galūnių taisykles.
+        cnt = collections.defaultdict(collections.Counter)
+        for s, fls in their.items():
+            if s in ours and len(ours[s]) == 1:
+                for x in fls:
+                    cnt[x][next(iter(ours[s]))] += 1
+        mp = {}
+        for x, c in cnt.items():
+            (o, n), tot = c.most_common(1)[0], sum(c.values())
+            if n >= 3 and n * 2 >= tot:
+                mp[x] = o
+        out[k] = (their, mp)
+    return out
+
+
+def other_roots(a, kind, forms, stem):
+    # Kai žodynas šaknies neturi, bet priima dalį formų, parodome, iš kurios jo šaknies jos kyla, kad būtų aišku, ką pridėti.
+    fm = (getattr(a, "fmap", None) or {}).get(kind)
+    path = a.semantika if kind == "sem" else a.dml6
+    if not fm or not forms or not path:
+        return ""
+    roots = collections.Counter()
+    for line in run(["hunspell", "-i", "UTF-8", "-d", path, "-s"], "\n".join(sorted(forms)) + "\n").splitlines():
+        p = line.split()
+        if len(p) == 2 and p[1] != stem:
+            roots[p[1]] += 1
+    out = []
+    # Priešdėlinės šaknys (tebeširmas) yra tos pačios šaknies variantai, todėl jas jungiame į trumpesnę (širmas).
+    for r in sorted(roots, key=len, reverse=True):
+        base = next((r[len(p):] for p in ("tebe", "nebe", "ne", "be", "te") if r.startswith(p) and (r[len(p):] in roots or r[len(p):] in fm[0])), None)
+        if base:
+            roots[base] += roots.pop(r)
+    roots.pop(stem, None)
+    for r, _ in roots.most_common(2):
+        fl = sorted({fm[1].get(x, "?") for x in fm[0].get(r, []) if x} - {""})
+        out.append(f"`{r}/{','.join(fl)}`" if fl else f"`{r}`")
+    return " " + ", ".join(out) if out else ""
+
+
+def suggest(fm, stem):
+    if not fm or stem not in fm[0]:
+        return ""
+    out = sorted({("/" + fm[1][t] if fm[1].get(t) else "/?") if t else "be žymų" for t in fm[0][stem]})
+    return " " + ", ".join(f"`{x}`" for x in out)
+
+
+def load_knygos(path, wanted):
+    # Knygų lentelė (lithuanian-corpora-ci-forms, data/ci-knygos.parquet) papildo BLKT grožine literatūra; vardikliai yra šalia esančiame meta faile.
+    if not path or not os.path.exists(path):
+        return
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    meta = os.path.splitext(path)[0] + ".meta.json"
+    # Be meta failo nėra vardiklių, todėl knygų duomenų nenaudojame.
+    if not os.path.exists(meta):
+        return
+    with open(meta, encoding="utf-8") as f:
+        KNYGOS_TOT.update(json.load(f)["ci_knygos"])
+    t = pq.read_table(path)
+    t = t.filter(pc.is_in(t.column("forma_maz"), value_set=pa.array(sorted(wanted), pa.string())))
+    for r in t.to_pylist():
+        KNYGOS[r["forma_maz"]] = r
+
+
+def load_ci_forms(path, wanted):
+    # ci-formos lentelėje rūšis dok pakeičiama teisės ir kanceliarijos grupe, nes ji apima ir gov.lt, lrs.lt bei stenogramas.
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    TYPE_NAMES["dok"] = "teisė ir kanceliarija"
+    cols = ["kanceliarija" if t == "dok" else t for t in TYPES]
+    ycols = [f"k{y}" for y in YEARS] + [f"d{y}" for y in YEARS]
+    freq, types = collections.Counter(), {}
+    totals, ytot = [0] * len(cols), [0] * len(ycols)
+    want = pa.array(sorted(wanted), pa.string())
+    # Lentelę skaitome dalimis, nes visa su metų stulpeliais netelpa į CI atminties ribą.
+    meta = [c for c in ("dokumentai", "pirmi_metai") if c in pq.ParquetFile(path).schema_arrow.names]
+    for b in pq.ParquetFile(path).iter_batches(batch_size=200000, columns=["forma_maz", "kiekis"] + cols + ycols + meta):
+        freq.update(dict(zip(b.column(0).to_pylist(), b.column(1).to_pylist(), strict=True)))
+        for i in range(len(cols)):
+            totals[i] += pc.sum(b.column(2 + i)).as_py() or 0
+        for i in range(len(ycols)):
+            ytot[i] += pc.sum(b.column(2 + len(cols) + i)).as_py() or 0
+        if len(want):
+            sub = b.filter(pc.is_in(b.column(0), value_set=want)).to_pylist()
+            for r in sub:
+                types[r["forma_maz"]] = [r[c] for c in cols]
+                BLKT_YEARS[r["forma_maz"]] = [r[c] for c in ycols]
+                BLKT_META[r["forma_maz"]] = (r.get("dokumentai"), r.get("pirmi_metai"))
+    YEAR_TOTALS[:] = ytot
+    return freq, types, totals
 
 
 def load_blkt(path, wanted=()):
     # Tipų dažnius laikome tik reikalingoms formoms, nes visas sąrašas turi 7 mln. eilučių.
     if not path or not os.path.exists(path):
         return None, None, None
+    if path.endswith(".parquet"):
+        return load_ci_forms(path, set(wanted))
     freq, types, totals = collections.Counter(), {}, [0] * len(TYPES)
     idx = None
     op = gzip.open if path.endswith(".gz") else open
@@ -353,10 +636,10 @@ def load_blkt(path, wanted=()):
                 idx = list(range(2, 7))
             if idx:
                 v = [int(p[i]) for i in idx]
-                totals = [x + y for x, y in zip(totals, v)]
+                totals = [x + y for x, y in zip(totals, v, strict=True)]
                 if w in wanted:
                     old = types.get(w)
-                    types[w] = v if old is None else [x + y for x, y in zip(old, v)]
+                    types[w] = v if old is None else [x + y for x, y in zip(old, v, strict=True)]
     return freq, (types if idx else None), (totals if idx else None)
 
 
@@ -365,9 +648,18 @@ def where(ws, types, totals):
     if types is None:
         return None
     v = [0] * len(TYPES)
+    totals = list(totals)
+    # Knygų grožinė literatūra papildo BLKT grožinę, o kitos knygos – negrožinę, kad rūšis nepriklausytų vien nuo BLKT.
+    book = {"gro": ("grozine", "grozine_zodziai"), "neg": ("kita", "kita_zodziai")}
+    for t_, (_, tot) in book.items():
+        totals[TYPES.index(t_)] += KNYGOS_TOT.get(tot) or 0
     for w in {x.lower() for x in ws}:
         for i, n in enumerate(types.get(w, ())):
             v[i] += n
+        k = KNYGOS.get(w)
+        if k:
+            for t_, (col, _) in book.items():
+                v[TYPES.index(t_)] += k.get(col) or 0
     s = sum(v)
     if s < 3:
         return "", ""
@@ -375,13 +667,39 @@ def where(ws, types, totals):
     all_ = sum(totals)
     ratio = [(v[i] / s) / (totals[i] / all_) if totals[i] else 0 for i in range(len(TYPES))]
     rel = max(range(len(TYPES)), key=lambda i: ratio[i])
-    return f"{TYPE_NAMES[TYPES[top]]} {round(100 * v[top] / s)} %", f"{TYPE_NAMES[TYPES[rel]]} ×{ratio[rel]:.1f}"
+    return f"{TYPE_NAMES[TYPES[top]]} {round(100 * v[top] / s)} %", f"{TYPE_NAMES[TYPES[rel]]} ×{ratio[rel]:.1f}".replace(".", ",")
+
+
+KITI_VARDAI = {"dlkt-2025": "DLKT", "matas-v3": "MATAS", "klasius": "KLASIUS", "lki-publicistika": "LKI", "knygos": "knygos"}
+
+
+def load_kiti(path, want):
+    # Kiti tekstynai tik parodo, kur forma dar vartojama; sprendimams naudojamas tik rankomis anotuotas MATAS.
+    if not path or not os.path.exists(path):
+        return None
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    t = pq.read_table(path, columns=["forma_maz", "tekstynas", "kiekis"])
+    DLKT_LOADED[0] = True
+    t = t.filter(pc.is_in(t.column("forma_maz"), value_set=pa_array(sorted(want))))
+    out = collections.defaultdict(set)
+    for w, k, n in zip(t.column("forma_maz").to_pylist(), t.column("tekstynas").to_pylist(), t.column("kiekis").to_pylist(), strict=True):
+        out[w].add(KITI_VARDAI.get(k, k))
+        if k == "dlkt-2025":
+            DLKT_N[w] += n or 0
+        KITI_N[w][KITI_VARDAI.get(k, k)] += n or 0
+    return out
+
+
+def pa_array(xs):
+    import pyarrow as pa
+    return pa.array(xs, type=pa.string())
 
 
 def load_matas(path):
     if not path or not os.path.exists(path):
         return None
-    words = set()
+    words = collections.Counter()
     if path.endswith(".zip"):
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
@@ -390,14 +708,20 @@ def load_matas(path):
                     for line in io.TextIOWrapper(z.open(n), encoding="utf-8", errors="replace"):
                         p = line.split("\t")
                         if len(p) >= 3 and p[0].isdigit():
-                            words.add(p[1].lower())
+                            words[p[1].lower()] += 1
         return words
-    # Formų sąrašas: forma TAB dažnis, eilutės su # yra komentarai.
+    # Formų sąrašas: forma TAB dažnis, eilutės su # yra komentarai; išvestinė formų lentelė turi antraštę su stulpeliu forma_maz.
     op = gzip.open if path.endswith(".gz") else open
     with op(path, "rt", encoding="utf-8") as f:
-        for line in f:
-            if line.strip() and not line.startswith("#"):
-                words.add(line.split("\t", 1)[0].lower())
+        col, kc = 0, 1
+        for i, line in enumerate(f):
+            p = line.rstrip("\n").split("\t")
+            if i == 0 and "forma_maz" in p:
+                col, kc = p.index("forma_maz"), (p.index("kiekis") if "kiekis" in p else None)
+                continue
+            if line.strip() and not line.startswith("#") and len(p) > col:
+                n = p[kc] if kc is not None and len(p) > kc else "1"
+                words[p[col].lower()] += int(n) if n.isdigit() else 1
     return words
 
 
@@ -416,6 +740,40 @@ def strip_index(freq):
     return _STRIP_IDX[id(freq)]
 
 
+DLKZ_ALL = {}
+
+
+def load_dlkz(path, want):
+    # DML6 Hunspell kai kurių DLKŽ žodžių asmenuojamų formų nepriima, o DLKŽ6 ir Jungtinio tekstyno lentelė jas žymi (dlkz 1 ar 2).
+    # Nepavykęs atsisiuntimas ištrinamas, todėl be failo ataskaita eina toliau be šios lentelės.
+    if not path or not os.path.exists(path):
+        return set()
+    # Lentelė turi 5 mln. eilučių ir reikalinga du kartus, todėl ją skaitome vieną kartą.
+    if path not in DLKZ_ALL:
+        DLKZ_ALL[path] = read_dlkz(path)
+    return DLKZ_ALL[path] & want
+
+
+def read_dlkz(path):
+    try:
+        import pyarrow.compute as pc
+        from pyarrow import csv as pacsv
+    except ImportError:
+        out = set()
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            next(f, None)
+            for line in f:
+                p = line.rstrip("\n").split("\t")
+                if len(p) >= 3 and p[2] in ("1", "2"):
+                    out.add(p[0])
+        return out
+    # pyarrow lentelę skaito keliomis gijomis, todėl tai kelis kartus greičiau už eilučių ciklą.
+    tb = pacsv.read_csv(path, parse_options=pacsv.ParseOptions(delimiter="\t", quote_char=False),
+                        convert_options=pacsv.ConvertOptions(include_columns=["forma_maz", "dlkz"], column_types={"forma_maz": "string", "dlkz": "string"}))
+    tb = tb.filter(pc.is_in(tb.column("dlkz"), value_set=pa_array(["1", "2"])))
+    return set(tb.column("forma_maz").to_pylist())
+
+
 def load_vlkk(path):
     # VLKK neteiktinas žodis nėra atmetimo priežastis, todėl sąrašas naudojamas tik žymai ir REP pasiūlymui.
     if not path or not os.path.exists(path):
@@ -426,7 +784,7 @@ def load_vlkk(path):
         rd = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
         for r in rd:
             if r.get("zodziu") == "1" and r.get("forma_maz"):
-                out.setdefault(r["forma_maz"], (r.get("statusas", ""), r.get("teiktina", "")))
+                out.setdefault(r["forma_maz"], (r.get("statusas", ""), r.get("teiktina", ""), r.get("saltinis", "")))
     return out
 
 
@@ -509,7 +867,7 @@ def entry_forms(entry, dic, tmp):
     p = os.path.join(tmp, "e.dic")
     with open(p, "w", encoding="utf-8") as f:
         f.write("1\n" + entry + "\n")
-    out = subprocess.run(["unmunch", p, dic + ".aff"], capture_output=True, cwd=ROOT).stdout.decode("utf-8", "replace")
+    out = subprocess.run(["unmunch", p, dic + ".aff"], capture_output=True, check=False, cwd=ROOT).stdout.decode("utf-8", "replace")
     return {w for w in out.split() if w}
 
 
@@ -553,6 +911,11 @@ def pairs(add, rem):
     for r in rem:
         for x in exact.get(stem_of(r), ()):
             cand.append((0, r, x))
+    # Eilutė be / (pvz., šūdintiTNX) yra sugadintas įrašas, todėl jį poruojame su tuo pačiu įrašu, kuriame / pridėtas.
+    slash = {x.replace("/", "", 1): x for x in add if "/" in x}
+    for r in rem:
+        if "/" not in r and r in slash:
+            cand.append((0, r, slash[r]))
     # Panašių šaknų paieška tikrina visas poras, todėl dideliam PR ją praleidžiame, kad CI neužtruktų dešimtis minučių.
     if len(add) * len(rem) <= PAIR_LIMIT:
         for r in rem:
@@ -578,7 +941,7 @@ def entry_lines(base, head=None):
     rng = [base]
     # GitHub numeruoja eilutes pagal PR šaką ir atšakojimo tašką, o ne pagal bandomąjį sujungimą.
     if head and valid_ref(head):
-        mb = subprocess.run(["git", "merge-base", base, head], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+        mb = subprocess.run(["git", "merge-base", base, head], capture_output=True, text=True, check=False, cwd=ROOT).stdout.strip()
         rng = [mb or base, head]
     raw = subprocess.run(["git", "diff", "-U0"] + rng + ["--"] + DICTS, capture_output=True, cwd=ROOT, check=True).stdout
     loc, path, ol, nl = {}, None, 0, 0
@@ -614,29 +977,42 @@ def cmd_changes(a):
         print(msg)
         # Workflow visada skaito šiuos failus, todėl juos sukuriame ir be ataskaitos.
         if a.pilna:
-            open(a.pilna, "w", encoding="utf-8").write(msg + "\n")
+            write_file(a.pilna, msg + "\n")
         if a.csv:
-            open(a.csv, "w", encoding="utf-8").write("")
+            write_file(a.csv, "")
         return 0
     matas = load_matas(a.matas)
-    head = build_head()
+    MATAS_N[0] = matas
+    # Tik prisegtų Semantikos ir DLKŽ6 žodynų atsakymai tinka kitiems paleidimams; PR šakos žodynas kaskart kitas.
+    HCACHE["dir"] = getattr(a, "patikros_podelis", None) or getattr(a, "podelis", None)
+    if HCACHE["dir"]:
+        os.makedirs(HCACHE["dir"], exist_ok=True)
+        HCACHE["dics"] = {d for d in (a.semantika, a.dml6) if d and has_dic(d)}
+        hunspell_prune(HCACHE["dir"], HCACHE["dics"])
     tmp = tempfile.mkdtemp(prefix="ispell-lt-")
     try:
-        wt = build_base(a.base, tmp)
+        # PR šakos ir bazės žodynai nepriklausomi, todėl juos renkame ir išskleidžiame lygiagrečiai.
+        with concurrent.futures.ThreadPoolExecutor(2) as ex:
+            head_f, wt_f = ex.submit(build_head), ex.submit(build_base, a.base, tmp)
+            head, wt = head_f.result(), wt_f.result()
         base = os.path.join(wt, "build", "myspell", "lt_LT")
-        bf = forms(base, os.path.join(tmp, "b.txt"), getattr(a, "podelis", None))
-        # Variantų formos kaskart kitos, todėl podėlyje laikome tik bazės formas, su kuriomis lyginami visi variantai.
-        hf = forms(head, os.path.join(tmp, "h.txt"))
-        new = comm("-13", bf, hf)
-        lost = comm("-23", bf, hf)
+        with concurrent.futures.ThreadPoolExecutor(2) as ex:
+            # Variantų formos kaskart kitos, todėl podėlyje laikome tik bazės formas, su kuriomis lyginami visi variantai.
+            bf_f, hf_f = ex.submit(forms, base, os.path.join(tmp, "b.txt"), getattr(a, "podelis", None)), ex.submit(forms, head, os.path.join(tmp, "h.txt"))
+            bf, hf = bf_f.result(), hf_f.result()
+        new, lost = comm_both(bf, hf)
         # Žodyno dydis rodo pakeitimo kainą programoms, todėl jį rodome šalia formų pokyčio.
+        with concurrent.futures.ThreadPoolExecutor(2) as ex:
+            mem = tuple(ex.map(hunspell_mem, (base, head)))
         a.size = {"forms": (int(run(["wc", "-l", bf]).split()[0]), int(run(["wc", "-l", hf]).split()[0])),
                   "roots": (dic_roots(base + ".dic"), dic_roots(head + ".dic")),
                   "dic": (os.path.getsize(base + ".dic"), os.path.getsize(head + ".dic")),
-                  "mem": (hunspell_mem(base), hunspell_mem(head))}
-        # unmunch nežino didžiųjų raidžių taisyklių, todėl patikriname tikru Hunspell.
-        new = sorted((hunspell_list(base, new) & set(new)) - hunspell_list(head, new)) if new else []
-        lost = sorted((hunspell_list(head, lost) & set(lost)) - hunspell_list(base, lost)) if lost else []
+                  "mem": mem}
+        # unmunch nežino didžiųjų raidžių taisyklių, todėl patikriname tikru Hunspell; keturi kvietimai nepriklausomi, todėl vyksta lygiagrečiai.
+        with concurrent.futures.ThreadPoolExecutor(4) as ex:
+            nb_, nh_, lh_, lb_ = (ex.submit(hunspell_list, d, ws) for d, ws in ((base, new), (head, new), (head, lost), (base, lost)))
+            new = sorted((nb_.result() & set(new)) - nh_.result()) if new else []
+            lost = sorted((lh_.result() & set(lost)) - lb_.result()) if lost else []
         add, rem = changed_entries(a.base)
         ef = {}
         # Labai didelio PR įrašų po vieną nevertiname: ataskaita lieka formų lygio.
@@ -644,33 +1020,61 @@ def cmd_changes(a):
             ef = accepted({("+", e): entry_forms(e, head, tmp) for e in add}, head)
             ef.update(accepted({("-", e): entry_forms(e, base, tmp) for e in rem}, base))
         allf = {w for ws in ef.values() for w in ws}
-        freq, types, totals = load_blkt(a.blkt, {w.lower() for w in allf | set(new) | set(lost)})
-        sem = None
-        if has_dic(a.semantika):
-            sem = allf - hunspell_list(a.semantika, sorted(allf)) if allf else set()
-        dml = None
-        if has_dic(a.dml6):
-            st = sorted({stem_of(e) for _, e in ef})
-            dml = {"stems": set(st) - hunspell_list(a.dml6, st) if st else set(),
-                   "forms": allf - hunspell_list(a.dml6, sorted(allf)) if allf else set()}
-        a.lines = entry_lines(a.base, a.head)
         chk = set(new) | set(lost)
-        a.hmap = hide_map(new, freq) if freq is not None else None
-        if len(chk) > BIG_CHANGE and freq is not None:
+        big = len(chk) > BIG_CHANGE
+        st = sorted({stem_of(e) for _, e in ef})
+        LEMMA.update(lemmas(st, (a.dml6, a.semantika)))
+        # Kiekvienas žodynas tikrinamas vienu kvietimu visoms reikalingoms formoms, o abu žodynai lygiagrečiai su BLKT skaitymu.
+        with concurrent.futures.ThreadPoolExecutor(2) as ex:
+            sem_f = ex.submit(hunspell_list, a.semantika, sorted(allf | (set() if big else chk))) if has_dic(a.semantika) else None
+            dml_f = ex.submit(hunspell_list, a.dml6, sorted(allf | set(st) | (set() if big else chk))) if has_dic(a.dml6) else None
+            freq, types, totals = load_blkt(a.blkt, {w.lower() for w in allf | set(new) | set(lost)})
+            FREQ[0] = freq
+            TYPES_REF[0] = types or {}
+            GEN_TOTAL[0] = sum(totals[i] for i in GENERAL) if totals else 0
+            load_knygos(getattr(a, "knygos", None), {w.lower() for w in allf | set(new) | set(lost)})
+            sem_all = sem_f.result() if sem_f else None
+            dml_all = dml_f.result() if dml_f else None
+        sem = allf - sem_all if sem_all is not None else None
+        dml = None
+        if dml_all is not None:
+            dz = load_dlkz(getattr(a, "dlkz", None), {w.lower() for w in allf})
+            dml = {"stems": set(st) - dml_all, "forms": (allf - dml_all) | {w for w in allf if w.lower() in dz}}
+        a.lines = entry_lines(a.base, a.head)
+        a.kiti = load_kiti(getattr(a, "kiti_path", None), {w.lower() for w in allf | set(new) | set(lost)})
+        a.fmap = flag_maps({"sem": a.semantika, "dml": a.dml6})
+        # Dingusios formos irgi galėjo slėpti klaidas, o jų atidengimas yra nauda, todėl kaimynus ieškome abiem kryptimis.
+        a.hmap = hide_map(list(new) + list(lost), freq) if freq is not None else None
+        if big and freq is not None:
             # Milijonų formų Hunspell patikra trunka valandą, todėl tikriname BLKT formas, galimai slepiančias klaidas ir kitų formų imtį.
-            rest = sorted(w for w in chk if not freq.get(w.lower(), 0) and w.lower() not in a.hmap)
+            # Formos su knygų ar DLKT dažniu turi svorį naudai ir kainai, todėl jas tikriname visas.
+            rest = sorted(w for w in chk if not freq.get(w.lower(), 0) and w.lower() not in a.hmap and w.lower() not in KNYGOS and not DLKT_N.get(w.lower()))
             chk = (chk - set(rest)) | set(random.Random(0).sample(rest, min(CHECK_SAMPLE, len(rest))))
             a.checked = chk
         # Bendram įvertinimui reikia žinoti, kurias pasikeitusias formas priima Semantika.
-        if has_dic(a.semantika) and chk:
-            a.sem_rej = hunspell_list(a.semantika, sorted(chk))
-        if has_dic(a.dml6) and chk:
-            a.dml_rej = hunspell_list(a.dml6, sorted(chk))
+        if chk and not big:
+            if sem_all is not None:
+                a.sem_rej = sem_all & chk
+            if dml_all is not None:
+                a.dml_rej = dml_all & chk
+        elif chk:
+            with concurrent.futures.ThreadPoolExecutor(2) as ex:
+                sf = ex.submit(hunspell_list, a.semantika, sorted(chk)) if has_dic(a.semantika) else None
+                df = ex.submit(hunspell_list, a.dml6, sorted(chk)) if has_dic(a.dml6) else None
+                if sf:
+                    a.sem_rej = sf.result()
+                if df:
+                    a.dml_rej = df.result()
+        if getattr(a, "dml_rej", None) and getattr(a, "dlkz", None):
+            # Bendras pokytis tikrą formą atpažįsta taip pat kaip įrašų lentelė: DLKŽ6 lentelės forma nelaikoma atmesta.
+            dzc = load_dlkz(a.dlkz, {w.lower() for w in a.dml_rej})
+            a.dml_rej = {w for w in a.dml_rej if w.lower() not in dzc}
         if new or lost:
             a.roots = {"+": stems(head, [w for w in new if w in chk]), "-": stems(base, [w for w in lost if w in chk])}
             a.dicfl = {"+": dic_flags(head), "-": dic_flags(base)}
             # Dingusių formų šaknis imame iš bazės, todėl ir jų šaltinio įrašus skaitome iš bazės failų.
             a.srcent = {"+": source_entries(), "-": source_entries(wt)}
+            a.srclines = {"+": src_lines(ROOT), "-": src_lines(wt)}
         print(report(a, add, rem, new, lost, ef, freq, matas, sem, types, totals, dml, load_vlkk(getattr(a, "vlkk", None))))
         if a.pilna:
             with open(a.pilna, "w", encoding="utf-8") as f:
@@ -682,7 +1086,7 @@ def cmd_changes(a):
             with open(a.sakniu_csv, "w", encoding="utf-8", newline="") as f:
                 csv.writer(f).writerows(a.root_rows)
     finally:
-        subprocess.run(["git", "worktree", "remove", "--force", os.path.join(tmp, "bazė")], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", "worktree", "remove", "--force", os.path.join(tmp, "bazė")], cwd=ROOT, capture_output=True, check=False)
         shutil.rmtree(tmp, ignore_errors=True)
     return 0
 
@@ -691,38 +1095,98 @@ def num(n):
     return "" if n is None else str(n)
 
 
-def general(cw, types, totals, matas_n):
+def general(cw, types, totals, sem_share=False):
     # Dažnį sudedame per visas pasikeitusias formas, o kiekvieną mažosiomis raidėmis skaičiuojame vieną kartą.
     v = [0] * len(TYPES)
     for w in {x.lower() for x in cw}:
         for i, n in enumerate(types.get(w, ())):
             v[i] += n
-    bendr = sum(v[i] for i in GENERAL)
-    tot_b = sum(totals[i] for i in GENERAL) or 1
-    srcs = sum(1 for i in GENERAL if v[i] >= SOURCE_MIN) + (1 if matas_n else 0)
-    return {"bendr": bendr, "dok": v[DOK], "ppm": bendr * 1e6 / tot_b, "ppm_all": sum(v) * 1e6 / (sum(totals) or 1), "sources": srcs}
+    ks = [KNYGOS[w] for w in {x.lower() for x in cw} if w in KNYGOS]
+    kg, kk, kn = (sum(k[c] or 0 for k in ks) for c in ("grozine", "kita", f"nuo_{NAUJI_METAI}"))
+    # Kriterijų dažnis apima ir knygas, nes BLKT beveik neturi grožinės literatūros.
+    bendr = sum(v[i] for i in GENERAL) + kg + kk
+    tot_b = (sum(totals[i] for i in GENERAL) + (KNYGOS_TOT.get("grozine_zodziai") or 0) + (KNYGOS_TOT.get("kita_zodziai") or 0)) or 1
+    src_names = entry_sources(cw, sem_share)
+    srcs = len(src_names)
+    gi = TYPES.index("gro")
+    other = [i for i in GENERAL if i != gi]
+    gt = totals[gi] + (KNYGOS_TOT.get("grozine_zodziai") or 0)
+    ot = sum(totals[i] for i in other) + (KNYGOS_TOT.get("kita_zodziai") or 0)
+    d0 = {"ppm_groz": (v[gi] + kg) * 1e6 / gt if gt else None, "ppm_kita": (sum(v[i] for i in other) + kk) * 1e6 / ot if ot else None,
+          "knygos": max((k["knygos"] or 0 for k in ks), default=0), "kn_new": kn}
+    d = {"bendr": bendr, "dok": v[DOK], "ppm": bendr * 1e6 / tot_b, "ppm_all": sum(v) * 1e6 / (sum(totals) or 1), "sources": srcs, "source_names": src_names,
+         "new": False, "short": False, "ppm_recent": None, "trend": "", **d0}
+    # Dokumentų skaičius imamas didžiausias iš formų, nes tas pats tekstas gali turėti kelias formas; tai apatinė riba.
+    ms = [BLKT_META[w] for w in {x.lower() for x in cw} if w in BLKT_META]
+    d["docs"] = max((m[0] or 0 for m in ms), default=0)
+    # Calibre turi ir klaidingų leidimo metų (pvz., 101), todėl imame tik tikėtinus metus.
+    d["first"] = min([y for y in [m[1] for m in ms] + [k.get("pirmi_metai") for k in ks] if y and 1500 <= y <= 2100], default=None)
+    # Tekstų dalis: BLKT tekstai ir knygos, kuriuose yra dažniausia forma; tai apatinė riba.
+    d["docs_pct"] = (d["docs"] + d["knygos"]) * 100 / (BLKT_DOCS + (KNYGOS_TOT.get("knygos") or 0))
+    if YEAR_TOTALS:
+        yd = [0] * (2 * len(YEARS))
+        for w in {x.lower() for x in cw}:
+            for i, n in enumerate(BLKT_YEARS.get(w, ())):
+                yd[i] += n
+        y, dy = yd[:len(YEARS)], yd[len(YEARS):]
+        # Mažų metų (1990–1999, nebaigti 2026) vienas pavartojimas duoda didelį ppm, todėl lyginame tik didelius metus.
+        big = [i for i, t in enumerate(YEAR_TOTALS[:len(YEARS)]) if t >= YEAR_MIN_WORDS]
+        y, dy, tots = [y[i] for i in big], [dy[i] for i in big], [YEAR_TOTALS[i] for i in big]
+        rec, old = sum(y[-RECENT:]), sum(y[:-RECENT])
+        rt, ot = sum(tots[-RECENT:]) or 1, sum(tots[:-RECENT]) or 1
+        d["ppm_recent"] = rec * 1e6 / rt
+        # Dažnis nuo 2016 m. neapima DLKT (tekstai iki ~2015 m.), todėl rodo, ar žodis vartojamas dabar.
+        ny = [i for i, yy in enumerate(YEARS) if yy >= NAUJI_METAI]
+        ntot = sum(YEAR_TOTALS[i] for i in ny) + (KNYGOS_TOT.get(f"nuo_{NAUJI_METAI}_zodziai") or 0)
+        d["ppm_2016"] = (sum(yd[i] for i in ny) + d["kn_new"]) * 1e6 / ntot if ntot else None
+        d["new"] = rec >= SOURCE_MIN and rec * ot >= 2 * old * rt
+        # Vienas ilgas tekstas gali kartoti žodį šimtus kartų, todėl trumpalaikiškumą matuojame tekstų, ne pavartojimų skaičiumi.
+        pd = [n * 1e6 / t for n, t in zip(dy, tots, strict=True)]
+        # Kriterijus liepia palaukti metus, todėl trumpalaikis tik žodis, kurio viršūnė paskutiniuose dvejuose metuose; senesnė viršūnė rodo, kad žodis išliko.
+        d["short"] = bool(pd) and sum(dy) >= 20 and max(pd) * 2 > sum(pd) and pd.index(max(pd)) >= len(pd) - 2
+        old_ok = old >= SOURCE_MIN and old * rt >= 2 * rec * ot
+        # Kriterijų laiko kategorijos: trumpalaikis svarbiausias, nes jam siūlome palaukti metus.
+        d["trend"] = ("trumpalaikis" if d["short"] else "dažnėja" if d["new"] else "retėja" if old_ok
+                      else "pastovus" if rec + old >= SOURCE_MIN else "")
+    return d
 
 
-def facts(key, ws, new, lost, freq, matas, sem, types, totals, dml=None, budget=None, vlkk=None):
+def facts(key, ws, new, lost, freq, matas, sem, types, totals, dml=None, budget=None, vlkk=None, kiti=None):
     # Vieno įrašo įrodymai skaičiuojami tik pasikeitusioms formoms, nes kitas formas vis tiek priima kiti įrašai.
     f = (lambda w: freq.get(w.lower(), 0)) if freq is not None else (lambda w: None)
     changed = set(new if key[0] == "+" else lost)
     cw = [w for w in ws if w in changed]
     d = {"forms": ws, "total": len(ws), "n": len(cw), "changed": len(cw)}
-    d["blkt"] = sum(f(w) for w in cw) if freq is not None else None
+    # Nauda yra tekstynų vidurkio dažnis (BLKT pavartojimų atitikmuo), kaip ir bendrame pokytyje.
+    d["blkt"] = round(sum(wt(w, freq) for w in cw)) if freq is not None else None
     d["blkt_changed"] = d["blkt"]
     d["seen"] = sum(1 for w in cw if f(w)) if freq is not None else None
     d["matas"] = sum(1 for w in cw if w.lower() in matas) if matas is not None else None
     d["sem"] = sum(1 for w in cw if w in sem) if sem is not None else None
+    # Kiti tekstynai: MATAS ir, jei įkelti, DLKT, KLASIUS, LKI publicistika; skaičiuojame formas, kurias turi bent vienas.
+    kv = collections.Counter()
+    nk = 0
+    for w in cw:
+        names = set(kiti.get(w.lower(), ())) if kiti is not None else set()
+        if matas is not None and w.lower() in matas:
+            names.add("MATAS")
+        nk += bool(names)
+        kv.update(names)
+    d["kiti"] = nk if (kiti is not None or matas is not None) else None
+    d["kiti_vardai"] = [k for k, _ in kv.most_common()]
     d["dml6"] = sum(1 for w in cw if w in dml["forms"]) if dml is not None else None
     d["dml6_stem"] = stem_of(key[1]) in dml["stems"] if dml is not None else None
     d["stem_lost"] = stem_of(key[1]) in changed
     d["where"] = where(ws, types, totals) if types is not None else None
-    d.update(general(cw, types, totals, d["matas"]) if types is not None and totals else {"ppm": None})
-    # Forma laikoma esama, kai ją priima DLKŽ6, turi MATAS arba ji pasitaiko BLKT.
-    d["unknown"] = sum(1 for w in cw if not (dml is not None and w in dml["forms"]) and not (matas is not None and w.lower() in matas) and not f(w))
+    sem_share = bool(d["sem"] is not None and d["n"] and d["sem"] * 4 >= d["n"])
+    d.update(general(cw, types, totals, sem_share) if types is not None and totals else {"ppm": None})
+    d["unknown"] = sum(1 for w in cw if not is_real(w, sem is not None and w in sem, dml is not None and w in dml["forms"]))
+    # Forma tikra jau su vienu pavartojimu dviejuose tekstynuose, o įrašo šaltiniui reikia daugiau, todėl formų šaltinius rodome atskirai.
+    fs = set().union(*(form_sources(w, sem is not None and w in sem) for w in cw)) if cw else set()
+    d["form_src"] = [x for x in ("BLKT", "knygos", "KLASIUS", "LKI", GROUP) if x in fs]
     d["vlkk"] = vlkk.get(stem_of(key[1]).lower()) if vlkk else None
-    d["top"] = sorted(ws, key=lambda w: -(f(w) or 0))[:4]
+    # Dažniausios formos rikiuojamos tekstynų vidurkiu, kaip ir nauda, todėl knygose vartojamos formos neatsilieka.
+    d["top"] = sorted(ws, key=lambda w: -(wt(w, freq) if freq is not None else 0))[:4]
     d["risky"] = []
     d["checked"] = True
     if freq is not None:
@@ -737,16 +1201,16 @@ def facts(key, ws, new, lost, freq, matas, sem, types, totals, dml=None, budget=
                     break
                 budget["n"] -= 1
             nb = neighbour(w, freq)
-            # Kaip spellcheck-bench: forma, kurią turi MATAS, yra tikras žodis, ne klaida.
-            if nb and f(w) < 50 and nb[0] not in own and (matas is None or w.lower() not in matas):
+            # Tikra forma nėra klaida; retumą vertiname tekstynų vidurkiu, o ne vien BLKT.
+            if nb and wt(w, freq) < 50 and nb[0] not in own and not is_real(w, sem is not None and w in sem, dml is not None and w in dml["forms"]):
                 d["risky"].append((w, f(w), nb[0], nb[1], dml is not None and w in dml["forms"]))
         d["risky"].sort(key=lambda x: -x[3])
     return d
 
 
 def hide_cost(d):
-    # BLKT nerasta forma vis tiek gali paslėpti klaidą, todėl ji kainuoja bent vieną pavartojimą.
-    return sum(max(r[1], 1) for r in d["risky"])
+    # Nerasta forma vis tiek gali paslėpti klaidą, todėl ji kainuoja bent vieną pavartojimą.
+    return round(sum(max(wt(r[0], FREQ[0] or {}), 1) for r in d["risky"]))
 
 
 def too_costly(cost, d):
@@ -755,44 +1219,50 @@ def too_costly(cost, d):
 
 
 def known(d):
-    # Kalibruota: tikrų įrašų MATAS turi 79 %, Semantika priima 97 %, o dirbtinių klaidų mažiau nei 1 %.
-    return (d["matas"] or 0) > 0 or (d["sem"] is not None and d["n"] and d["sem"] * 4 >= d["n"])
+    # Žodis žinomas, kai jį turi ≥ 2 nepriklausomi tekstynai arba bent ketvirtadalis formų yra tikros.
+    return d.get("sources", 0) >= 2 or bool(d["n"] and (d["n"] - d["unknown"]) * 4 >= d["n"])
 
 
 REASONS = {
     "nėra formų": "įrašas neduoda nė vienos formos; patikrinkite žymes.",
-    "slepia daugiau, nei duoda": "formos, kurios gali būti dažno žodžio klaidos, BLKT pasitaiko ne rečiau nei trečdalis visų įrašo formų, o MATAS ir Semantika žodžio nepatvirtina.",
-    "slepia, bet žinomas": "formos, kurios gali būti dažno žodžio klaidos, BLKT pasitaiko ne rečiau nei trečdalis visų įrašo formų, bet MATAS ar Semantika žodį turi; spręskite pagal kontekstą.",
+    "slepia daugiau, nei duoda": "formos, kurios gali būti dažno žodžio klaidos, pasitaiko ne rečiau nei trečdalis visų įrašo formų, o žodžio nepatvirtina nei ≥ 2 nepriklausomi tekstynai, nei tikros formos.",
+    "slepia, bet žinomas": "formos, kurios gali būti dažno žodžio klaidos, pasitaiko ne rečiau nei trečdalis visų įrašo formų, bet žodį turi ≥ 2 nepriklausomi tekstynai arba bent ketvirtadalis formų tikros; spręskite pagal kontekstą.",
     "dingsta esami žodžiai": "su šiuo įrašu žodyno surinkimas kitaip skaido esamus žodžius, o jų dingstančios formos BLKT pasitaiko ne rečiau nei trečdalis įrašo formų.",
     "nėra BLKT": "BLKT dažnių nėra, todėl botas nesiūlo.",
     "paieška nebaigta": "slepiamų klaidų paieška pasiekė laiko ar formų ribą prieš šį įrašą.",
     "trūksta žodynų": "sprendimui reikia MATAS, Semantikos ar DLKŽ6, bet jie neįkelti.",
     "nieko nekeičia": "visas formas jau priima kiti įrašai, todėl įrašas perteklinis.",
     "DLKŽ žodis": "DLKŽ6 žodynas šaknį priima; DLKŽ žodžius pridedame be dažnio ribų.",
-    "DLKŽ žodis, nežinomos formos": "DLKŽ6 šaknį priima, bet daugiau nei ketvirtadalio formų neturi nei DLKŽ6, nei MATAS, nei BLKT; patikrinkite žymes.",
+    "DLKŽ žodis, nežinomos formos": "DLKŽ6 šaknį priima, bet daugiau nei ketvirtadalio formų nėra tikros formos; patikrinkite žymes.",
     "DLKŽ žodis, slepia klaidas": "DLKŽ6 šaknį priima, bet DLKŽ6 neturimos formos slepia dažnų žodžių klaidas, o jų BLKT ne mažiau nei trečdalis naudos; patikrinkite žymes.",
-    "dažnas": f"formos bendrinėje kalboje (BLKT be dokumentų) pasitaiko ≥ {PPM_FREQUENT:g} ppm.",
-    "vartojamas keliuose šaltiniuose": f"≥ {PPM_USED:g} ppm bendrinėje kalboje ir bent dvi tekstų rūšys (kiekvienoje ≥ {SOURCE_MIN}) arba rūšis ir MATAS.",
-    "srities žodis": f"≥ {PPM_USED:g} ppm visame BLKT, bet daugiau nei pusė pavartojimų yra dokumentuose (teisės ir kanceliarijos tekstuose); tinka srities žodynui.",
-    "labai retas": f"bendrinėje kalboje < {PPM_RARE:g} ppm, o DLKŽ6 žodžio neturi.",
-    "retas, vienas šaltinis": f"bendrinėje kalboje < {PPM_USED:g} ppm ir tik viena tekstų rūšis ar tekstynas, o DLKŽ6 žodžio neturi.",
-    "vartojamas, vienas šaltinis": f"{PPM_USED:g}–{PPM_FREQUENT:g} ppm, bet tik viena tekstų rūšis ar tekstynas; sprendžia žmogus.",
-    "retas, keli šaltiniai": f"{PPM_RARE:g}–{PPM_USED:g} ppm, bet keliuose šaltiniuose; sprendžia žmogus.",
+    "dažnas": f"formos bendrinėje kalboje (BLKT be dokumentų ir knygos) pasitaiko ≥ {fppm(PPM_FREQUENT)} ppm.",
+    "vartojamas keliuose šaltiniuose": f"≥ {fppm(PPM_USED)} ppm bendrinėje kalboje ir ≥ 2 nepriklausomi tekstynai (dideliuose ≥ {SOURCE_MIN}, mažuose ≥ {SMALL_MIN} pavartojimai).",
+    "srities žodis": f"≥ {fppm(PPM_USED)} ppm visame BLKT, bet daugiau nei pusė pavartojimų yra dokumentuose (teisės ir kanceliarijos tekstuose); tinka srities žodynui.",
+    "labai retas": f"bendrinėje kalboje < {fppm(PPM_RARE)} ppm, o DLKŽ6 žodžio neturi.",
+    "retas, vienas šaltinis": f"bendrinėje kalboje < {fppm(PPM_USED)} ppm ir tik viena tekstų rūšis ar tekstynas, o DLKŽ6 žodžio neturi.",
+    "vartojamas, vienas šaltinis": f"{fppm(PPM_USED)}–{fppm(PPM_FREQUENT)} ppm, bet tik viena tekstų rūšis ar tekstynas; sprendžia žmogus.",
+    "retas, keli šaltiniai": f"{fppm(PPM_RARE)}–{fppm(PPM_USED)} ppm, bet keliuose šaltiniuose; sprendžia žmogus.",
+    "trumpalaikis": "žodis yra ≥ 20 BLKT tekstų, o daugiau nei pusė metinių dažnių (tekstų su žodžiu ppm pagal metus) sumos tenka vieniems iš paskutinių dvejų metų; palaukiame metus ir vertiname dar kartą.",
+    "dažnėja": f"paskutinių {RECENT} metų dažnis bent 2 kartus didesnis nei ankstesnių, o naujausių metų dažnis ≥ {fppm(PPM_FREQUENT)} ppm arba ≥ {fppm(PPM_USED)} ppm keliuose šaltiniuose.",
     "nėra BLKT rūšių": "BLKT faile nėra tekstų rūšių, todėl bendrinės kalbos dažnio nėra.",
     "niekas nedingsta": "pašalinto įrašo formas vis tiek priima kiti įrašai.",
-    "vartojamas žodis": "formos BLKT pasitaiko ≥ 100 kartų arba jas turi MATAS.",
+    "vartojamas žodis": "formas turi ≥ 2 nepriklausomi tekstynai (DLKT, MATAS ir Semantika kartu yra vienas).",
     "DLKŽ6 turi": "DLKŽ6 žodynas šaknį priima; DLKŽ žodžių nešaliname.",
-    "slepia klaidas": "žodis beveik nevartojamas (BLKT < 100), DLKŽ6 jo neturi, o jo formos slepia dažnų žodžių klaidas; tokias formas šaliname.",
-    "retas, klaidų neslepia": "BLKT < 100 ir klaidų neslepia; tikro žodžio dėl retumo nešaliname, todėl nurodykite, kodėl įrašas klaidingas.",
+    "slepia klaidas": "žodis neturi tikrų formų, DLKŽ6 jo neturi, o jo formos slepia dažnų žodžių klaidas; tokias formas šaliname.",
+    "tikros formos, vienas šaltinis": "dalis formų tikros, bet jas patvirtina tik vienas nepriklausomas tekstynas; tikro žodžio automatiškai nešaliname.",
+    "retas, klaidų neslepia": "žodis neturi tikrų formų ir klaidų neslepia; tikro žodžio dėl retumo nešaliname, todėl nurodykite, kodėl įrašas klaidingas.",
     "retas, bet žinomas žodis": "žodis retas ir klaidų neslepia, o Semantika jį priima; šalinti nėra naudos.",
+    "sugadinta eilutė pataisyta": "senoje eilutėje trūko / tarp šaknies ir žymų, todėl ji davė tik vieną beprasmę formą; pataisa atkuria įrašą.",
+    "DLKŽ6 turi formų": "DLKŽ6 priima bent ketvirtadalį dingstančių formų; DLKŽ žodžių nešaliname.",
+    "DLKŽ6 turi dalį formų": "DLKŽ6 priima dalį dingstančių formų; gali būti DLKŽ žodis, kurio kitų formų DML6 nepriima.",
     "niekas nesikeičia": "priimamos formos tos pačios (pvz., pakeista žymių tvarka), todėl pakeitimas nekenkia.",
     "taisymas teisingas": "naujos formos BLKT dažnesnės už senas.",
     "taisymas klaidingas": "senos formos BLKT dažnesnės už naujas.",
     "gerina": "šaknis ta pati, keičiasi tik žymos; atsiradusių tikrų formų ir dingusių klaidų BLKT daugiau nei trigubai viršija kainą.",
     "blogina": "šaknis ta pati, keičiasi tik žymos; dingusių tikrų formų ir galimai slepiamų klaidų BLKT ne mažiau nei trečdalis naudos.",
     "nekenkia": "šaknis ta pati, keičiasi tik žymos; vartojamos formos nesikeičia.",
-    "daug nepatvirtintų formų": "šaknis ta pati, keičiasi tik žymos; atsirado ≥ 100 formų, kurių šaltiniai neturi, o naudos ir kainos nėra.",
-    "maži skaičiai": "šaknis ta pati, keičiasi tik žymos; dingusios tikros formos BLKT nepasitaiko, o kaina < 10 BLKT, todėl skaičiai per maži sprendimui.",
+    "daug nepatvirtintų formų": "atsirado ≥ 100 nepatvirtintų formų, o nauda < 0,025 ppm, todėl pagerėjimo įrodymų per mažai.",
+    "maži skaičiai": "dingusios tikros formos tekstynuose nepasitaiko, o kaina < 0,0025 ppm (mažiau nei 10 formų po vieną pavartojimą), todėl skaičiai per maži sprendimui.",
 }
 
 
@@ -803,14 +1273,14 @@ def verdict_add(d):
     lb = d.get("lost_blkt", 0)
     if lb and too_costly(lb, d):
         ex = ", ".join(f"*{w}*" for w in d["lost_by"][:3])
-        return "❌", "atmesti", "dingsta esami žodžiai", f"{ex} (formų {len(d['lost_by'])}, BLKT {lb}, nauda {d['blkt']})"
+        return "❌", "atmesti", "dingsta esami žodžiai", f"{ex} (formų {len(d['lost_by'])}, kaina {rel(lb)} ppm, nauda {rel(d['blkt'])} ppm)"
     if not d["changed"]:
         return "❌", "atmesti", "nieko nekeičia", ""
     # DLKŽ žodį pridedame be dažnio ribų ir nepaisant slepiamų klaidų, jei žymos nekuria nežinomų formų.
     if d.get("dml6_stem"):
         # DLKŽ6 neturima forma, kuri slepia klaidą, rodo klaidingą žymą, nes tikros DLKŽ formos išimtį turi.
         bad = [r for r in d["risky"] if not r[4]]
-        if bad and too_costly(sum(max(n, 1) for _, n, _, _, _ in bad), d):
+        if bad and too_costly(round(sum(max(wt(r[0], FREQ[0] or {}), 1) for r in bad)), d):
             w, n, nb, m, _ = bad[0]
             return "⚠️", "patikrinti", "DLKŽ žodis, slepia klaidas", f"*{w}* ({n}) → *{nb}* ({m})"
         if d["unknown"] * 4 > d["n"]:
@@ -821,7 +1291,7 @@ def verdict_add(d):
     cost = hide_cost(d)
     if d["risky"] and too_costly(cost, d):
         w, n, nb, m = d["risky"][0][:4]
-        ex = f"*{w}* ({n}) → *{nb}* ({m}); slepiamų formų BLKT {cost}, nauda {d['blkt']}"
+        ex = f"*{w}* ({n}) → *{nb}* ({m}); slepiamų formų {rel(cost)} ppm, nauda {rel(d['blkt'])} ppm"
         # Kai žodį patvirtina MATAS ar Semantika, slepiamos formos dažnai yra tikri žodžiai, todėl sprendžia žmogus.
         if known(d):
             return "⚠️", "patikrinti", "slepia, bet žinomas", ex
@@ -836,13 +1306,19 @@ def verdict_add(d):
     # Be DLKŽ6 nežinome, ar retas žodis yra DLKŽ žodis, kurį pridedame be ribų.
     if d.get("dml6_stem") is None and d["ppm"] < PPM_FREQUENT:
         return "⚠️", "patikrinti", "trūksta žodynų", ""
-    ppm = f"({d['ppm']:.3g} ppm, šaltinių {d['sources']})"
+    if d.get("short"):
+        return "⚠️", "patikrinti", "trumpalaikis", f"({fppm(d['ppm'])} ppm)"
+    ppm = f"({fppm(d['ppm'])} ppm, šaltinių {d['sources']})"
     if d["ppm"] >= PPM_FREQUENT:
         return "✅", "priimti", "dažnas", ppm
+    # Žodis, kurio daugiau teisės ir kanceliarijos tekstuose nei kitur, eina į srities žodyną, net jei jį turi keli tekstynai.
+    if d["ppm_all"] >= PPM_USED and d["dok"] > d["bendr"]:
+        return "⚠️", "patikrinti", "srities žodis", f"(dokumentuose {spaced(round(d['dok']))}, kitur {spaced(round(d['bendr']))})"
     if d["ppm"] >= PPM_USED and d["sources"] >= 2:
         return "✅", "priimti", "vartojamas keliuose šaltiniuose", ppm
-    if d["ppm_all"] >= PPM_USED and d["dok"] > d["bendr"]:
-        return "⚠️", "patikrinti", "srities žodis", f"(dokumentuose {d['dok']}, kitur {d['bendr']})"
+    # Naujas žodis vertinamas pagal naujausių metų dažnį, todėl gali būti pridėtas, nors visame tekstyne dar retas.
+    if d.get("new") and d["ppm_recent"] > d["ppm"] and (d["ppm_recent"] >= PPM_FREQUENT or (d["ppm_recent"] >= PPM_USED and d["sources"] >= 2)):
+        return "✅", "priimti", "dažnėja", f"({fppm(d['ppm'])} ppm, naujausių {RECENT} metų {fppm(d['ppm_recent'])} ppm, šaltinių {d['sources']})"
     if d["ppm"] < PPM_RARE:
         return "❌", "atmesti", "labai retas", ppm
     if d["ppm"] < PPM_USED and d["sources"] < 2:
@@ -862,27 +1338,41 @@ def verdict_rem(d):
     # DLKŽ žodžių nešaliname, kad ir kokie reti jie būtų.
     if d["dml6_stem"] and d.get("stem_lost", True):
         return "❌", "atmesti", "DLKŽ6 turi", ""
-    if d["blkt"] >= 100 or (d["matas"] or 0) > 0:
-        return "❌", "atmesti", "vartojamas žodis", ""
+    # DML6 kartais priima tik dalį DLKŽ žodžio formų (pvz., ne dūlijo), todėl dingstančios DLKŽ6 formos irgi saugo įrašą.
+    if d["dml6"]:
+        if d["dml6"] * 4 >= d["n"]:
+            return "❌", "atmesti", "DLKŽ6 turi formų", f"({d['dml6']} iš {d['n']})"
+        return "⚠️", "patikrinti", "DLKŽ6 turi dalį formų", f"({d['dml6']} iš {d['n']})"
+    if d.get("sources", 0) >= 2:
+        return "❌", "atmesti", "vartojamas žodis", f"(šaltiniai: {', '.join(d['source_names'])})"
     # Be MATAS ar DLKŽ6 nežinome, ar retas žodis tikras, todėl šalinimo nesiūlome.
     if d["matas"] is None or d["dml6_stem"] is None:
         return "⚠️", "patikrinti", "trūksta žodynų", ""
+    # Tikrų formų turintis žodis nešalinamas automatiškai, net jei jį patvirtina tik vienas tekstynas.
+    if d["n"] - d["unknown"] > 0:
+        return "⚠️", "patikrinti", "tikros formos, vienas šaltinis", f"(tikrų {d['n'] - d['unknown']} iš {d['n']})"
     # Žodyno tikslas yra praktiškas tikrinimas: retas žodis, kuris slepia dažno žodžio klaidas, daugiau kenkia nei padeda.
     if d["risky"]:
         return "✅", "priimti", "slepia klaidas", ""
     if not d.get("checked", True):
         return "⚠️", "patikrinti", "paieška nebaigta", ""
+    # Semantika yra tik vienas šaltinis, todėl vien jos neužtenka šalinimui sustabdyti.
     if d["sem"]:
-        return "❌", "atmesti", "retas, bet žinomas žodis", ""
+        return "⚠️", "patikrinti", "retas, bet žinomas žodis", ""
     # Tikro žodžio dėl retumo nešaliname, o ar įrašas klaidingas, botas nežino.
     return "⚠️", "patikrinti", "retas, klaidų neslepia", ""
 
 
-def verdict_pair(old, nw):
+def verdict_pair(old, nw, slash_fix=False):
     # Kai nei sena, nei nauja pusė formų nekeičia (pvz., surikiuotos žymės), tai tvarkymas, o ne perteklinis įrašas.
     if not old["changed"] and not nw["changed"] and nw["total"]:
         return "✅", "priimti", "niekas nesikeičia", ""
     va = verdict_add(nw)
+    # Sugadinta eilutė duoda tik šiukšlę, todėl jos pataisą vertiname tik pagal žalą, o ne pagal žodžio dažnį.
+    if slash_fix:
+        if va[2] in ("slepia daugiau, nei duoda", "dingsta esami žodžiai", "DLKŽ žodis, slepia klaidas"):
+            return va
+        return "✅", "priimti", "sugadinta eilutė pataisyta", ""
     # Jei senas formas vis tiek priima kiti įrašai, tai ne taisymas, o tik pridėjimas.
     if va[0] == "⚠️" or va[2] in ("slepia daugiau, nei duoda", "dingsta esami žodžiai") or not old["changed"]:
         return va
@@ -901,9 +1391,63 @@ COLORS = {"❌": "red", "⚠️": "orange", "✅": "green"}
 
 
 def colored(text, icon):
-    # GitHub komentaras spalvas rodo tik per matematikos žymėjimą, todėl specialius ženklus išvengiame.
-    t = re.sub(r"([\\{}$%#&_^~])", r"\\\1", text)
-    return f"$\\color{{{COLORS[icon]}}}{{\\textsf{{{t}}}}}$"
+    # Spalvotas formulės tekstas nesilaužia ir gauna slinkties juostą, todėl spalvą rodo tik ženklas ✅, ⚠️ ar ❌.
+    bare = icon.replace("\N{VARIATION SELECTOR-16}", "")
+    if text.startswith(bare):
+        return f"**{icon}{text[len(bare):]}**"
+    return f"*{text}*"
+
+
+# Trumpi priežasčių pavadinimai lentelei; pilni lieka CSV faile.
+SHORT = {
+    "nėra formų": "be formų", "dingsta esami žodžiai": "dingsta žodžiai", "nieko nekeičia": "dublis",
+    "DLKŽ žodis, slepia klaidas": "DLKŽ, slepia", "DLKŽ žodis, nežinomos formos": "DLKŽ, žymos", "paieška nebaigta": "nebaigta",
+    "DLKŽ žodis": "DLKŽ", "slepia, bet žinomas": "slepia, žinomas", "slepia daugiau, nei duoda": "slepia",
+    "nėra BLKT": "be BLKT", "nėra BLKT rūšių": "be rūšių", "trūksta žodynų": "be žodynų", "trumpalaikis": "trumpalaikis",
+    "dažnas": "dažnas", "srities žodis": "srities", "vartojamas keliuose šaltiniuose": "vartojamas", "dažnėja": "dažnėja",
+    "labai retas": "labai retas", "retas, vienas šaltinis": "retas, vienas", "vartojamas, vienas šaltinis": "vartojamas, vienas",
+    "retas, keli šaltiniai": "retas, keli", "niekas nedingsta": "dublis", "DLKŽ6 turi": "DLKŽ", "DLKŽ6 turi formų": "DLKŽ formos",
+    "DLKŽ6 turi dalį formų": "DLKŽ dalis", "vartojamas žodis": "vartojamas", "tikros formos, vienas šaltinis": "vienas šaltinis",
+    "slepia klaidas": "slepia", "retas, bet žinomas žodis": "tik Semantika", "retas, klaidų neslepia": "retas, neslepia",
+    "niekas nesikeičia": "tvarkymas", "sugadinta eilutė pataisyta": "pataisyta eilutė", "taisymas teisingas": "taisymas",
+    "taisymas klaidingas": "blogas taisymas", "gerina": "gerina", "blogina": "blogina", "nekenkia": "nekenkia",
+    "maži skaičiai": "maži skaičiai", "daug nepatvirtintų formų": "daug netikrų",
+}
+def src_lines(root):
+    # Šaltinio įrašų eilutės pagal šaknį, kad ataskaita galėtų rodyti nuorodą į įrašą faile.
+    out = collections.defaultdict(list)
+    for fn in DICTS:
+        p = os.path.join(root, fn)
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                for i, raw in enumerate(f, 1):
+                    e = decode(raw).split("#")[0].strip()
+                    if e:
+                        out[e.split("/")[0]].append((fn, i, e))
+    return out
+
+
+def entry_url(a, kind, fn, i):
+    # Naujos formos ateina iš PR šakos, o dingusios iš bazės, todėl nuoroda veda į atitinkamą versiją.
+    sha = getattr(a, "head", None) if kind == "+" else getattr(a, "base", None)
+    if not getattr(a, "pr_url", None) or not sha:
+        return None
+    return f"{a.pr_url.split('/pull/')[0]}/blob/{sha}/{fn}#L{i}"
+
+
+def dup_link(a, short, label, entry, what):
+    # Dublio atveju rodome nuorodą į kitą to paties žodžio įrašą PR šakoje, kad būtų matyti, kas formas jau priima.
+    if label not in ("nieko nekeičia", "niekas nedingsta"):
+        return short
+    lines = (getattr(a, "srclines", None) or {}).get("+") or {}
+    own = entry.strip()
+    for fn, i, e in lines.get(stem_of(entry), []):
+        # Pridėtas įrašas pats yra PR šakoje, todėl jo eilutės neimame.
+        if label == "nieko nekeičia" and e == own:
+            continue
+        url = entry_url(a, "+", fn, i)
+        return f"[{short}]({url})" if url else short
+    return short
 
 
 def vlkk_text(d):
@@ -915,9 +1459,50 @@ def vlkk_text(d):
     return f"VLKK: {kind}" + (f", teiktina *{v[1]}* (galima REP)" if v[1] else "")
 
 
+LEMMA = {}
+NOM_END = ("ti", "tis", "as", "is", "ys", "us")
+
+
+def lemmas(words, dics):
+    # ekalba ieško tik antraštinio žodžio, todėl įrašo šaknį (širmo, dūlija) verčiame į antraštinį žodį per DLKŽ6, paskui Semantiką.
+    out = {}
+    for path in dics:
+        todo = [w for w in words if w not in out]
+        if not todo or not path or not has_dic(path):
+            continue
+        for line in run(["hunspell", "-i", "UTF-8", "-d", path, "-s"], "\n".join(todo) + "\n").splitlines():
+            p = line.split()
+            if len(p) == 2 and (p[0] not in out or p[1] == p[0]):
+                out[p[0]] = p[1]
+    return out
+
+
+VLKK_SVET = {"a": "11259-neteiktinos-svetimybes-aa", "ą": "11259-neteiktinos-svetimybes-aa", "b": "11271-neteiktinos-svetimybes-bb",
+             "c": "11272-neteiktinos-svetimybes-cc-cc", "č": "11272-neteiktinos-svetimybes-cc-cc", "d": "11273-neteiktinos-svetimybes-dd",
+             "e": "11274-neteiktinos-svetimybes-ee-ee", "ę": "11274-neteiktinos-svetimybes-ee-ee", "ė": "11274-neteiktinos-svetimybes-ee-ee",
+             "f": "11275-neteiktinos-svetimybes-ff", "g": "11276-neteiktinos-svetimybes-gg", "h": "11277-neteiktinos-svetimybes-hh",
+             "i": "11279-neteiktinos-svetimybes-ii-yy-jj", "į": "11279-neteiktinos-svetimybes-ii-yy-jj", "y": "11279-neteiktinos-svetimybes-ii-yy-jj",
+             "j": "11279-neteiktinos-svetimybes-ii-yy-jj", "k": "11280-neteiktinos-svetimybes-kk", "l": "11281-neteiktinos-svetimybes-ll",
+             "m": "11282-neteiktinos-svetimybes-mm", "n": "11283-neteiktinos-svetimybes-nn-oo", "o": "11283-neteiktinos-svetimybes-nn-oo",
+             "p": "11284-neteiktinos-svetimybes-pp", "r": "11285-neteiktinos-svetimybes-rr", "s": "11286-neteiktinos-svetimybes-ss",
+             "š": "11287-neteiktinos-svetimybes-ss", "t": "11289-neteiktinos-svetimybes-tt"}
+
+
+def vlkk_url(word, v):
+    # Svetimybių sąrašas suskirstytas pagal pirmą raidę, o klaidų sąrašo vertiniai turi savo puslapį, todėl nuoroda veda į tikslų puslapį.
+    if len(v) > 2 and v[2] == "vlkk-svetimybes":
+        return "https://vlkk.lt/konsultacijos/" + VLKK_SVET.get(word[:1].lower(), "11290-neteiktinos-svetimybes-vv-zz-zz")
+    if v[0] == "vertinys":
+        return "https://vlkk.lt/aktualiausios-temos/didziosios-klaidos/zodyno/neteiktini-vertiniai"
+    return "https://vlkk.lt/aktualiausios-temos/didziosios-klaidos/zodyno"
+
+
 def ekalba(stem):
-    q = urllib.parse.quote(stem)
-    return (f"[LKŽ](https://ekalba.lt/lietuviu-kalbos-zodynas/?paieska={q}) · "
+    # Be antraštinio žodžio ieškome pagal pradžią su *, nes asmenuojama forma (dūlija) žodyne randama tik per bendratį (dūlyti).
+    # Tikriniai vardai (PostgreSQL) ir trumpos šaknys ieškomi visu žodžiu, nes jų pradžia rastų per daug kitų žodžių.
+    lemma = LEMMA.get(stem) or (stem if stem.endswith(NOM_END) or len(stem) <= 4 or stem[:1].isupper() else stem[:max(3 if stem.endswith(("ja", "jo")) else 4, len(stem) - 3)] + "*")
+    q = urllib.parse.quote(lemma, safe="*")
+    return (f"[LKŽ](https://ekalba.lt/lietuviu-kalbos-zodynas/?paieska={q}) "
             f"[DLKŽ](https://ekalba.lt/dabartines-lietuviu-kalbos-zodynas/?paieska={q})")
 
 
@@ -928,6 +1513,8 @@ DOWN = "$\\color{red}{\\downarrow}$"
 MAX_MATH = 470
 # Veiksmažodžių PR turi šimtus tūkstančių formų, o pilna paieška jiems trunka kelias minutes, todėl riba didelė.
 RISK_LIMIT = 400000
+MEM_NOISE_MB = 0.3
+SIZE_LIMIT_PCT = 10
 RISK_SECONDS = 900
 
 
@@ -955,13 +1542,17 @@ def hid_counts(old, nw):
 
 
 def hidden(old, nw):
-    c, g = hid_counts(old, nw)
-    if c and not g:
+    # Slepiamų formų dažnis ppm, kaip ir kaina: kiekviena forma bent vienas pavartojimas, nes nerasta klaida vis tiek gali atsirasti.
+    gone = {r[0] for r in old["risky"]} if old else set()
+    came = {r[0] for r in nw["risky"]} if nw else set()
+    c = rel(round(sum(max(wt(w, FREQ[0] or {}), 1) for w in came - gone))) + f" ({len(came - gone)})"
+    g = rel(round(sum(max(wt(w, FREQ[0] or {}), 1) for w in gone - came))) + f" ({len(gone - came)})"
+    if came - gone and not gone - came:
         return marked(-1, f"+{c}")
-    if g and not c:
+    if gone - came and not came - gone:
         return marked(1, f"−{g}")
-    if g or c:
-        return f"+{c} / −{g}"
+    if gone or came:
+        return f"+{c} / −{g}" if came != gone else ""
     return ""
 
 
@@ -971,13 +1562,14 @@ def signals(kind, d, old=None):
     if kind == "-":
         if not d["changed"]:
             return s
-        if d["blkt"] is not None:
-            s["blkt"] = -1 if d["blkt"] >= 100 else 1
+        if d.get("ppm") is not None:
+            s["blkt"] = -1 if d["ppm"] >= PPM_RARE else 1
         # Kiekvienas šaltinis balsuoja: žodžio nebuvimas palaiko pašalinimą, buvimas jam prieštarauja.
-        if d["matas"] is not None:
-            s["matas"] = -1 if d["matas"] else 1
+        if d.get("sources") is not None:
+            # Šalinimą stabdo ≥ 2 nepriklausomi tekstynai; vienas tekstynas sprendimo nelemia.
+            s["matas"] = -1 if d["sources"] >= 2 else (1 if not d["sources"] else 0)
         if d["dml6_stem"] is not None:
-            s["dml6"] = -1 if d["dml6_stem"] else 1
+            s["dml6"] = -1 if d["dml6_stem"] or d["dml6"] else 1
         if d["sem"] is not None:
             s["sem"] = -1 if d["sem"] else 1
         return s
@@ -987,9 +1579,14 @@ def signals(kind, d, old=None):
         s["blkt"] = -1 if d["risky"] and too_costly(hide_cost(d), d) else use
     # Kaip ir šalinant, kiekvienas žodynas balsuoja: formų buvimas palaiko pridėjimą, nebuvimas jam prieštarauja.
     if d["n"]:
-        for k in ("matas", "sem", "dml6"):
-            if d[k] is not None:
-                s[k] = 1 if d[k] else -1
+        if d["sem"] is not None:
+            s["sem"] = 1 if d["sem"] else -1
+        # Keli nepriklausomi tekstynai palaiko pridėjimą, o jų nebuvimas naujam žodžiui neprieštarauja.
+        if d.get("sources") is not None:
+            s["matas"] = 1 if d["sources"] >= 2 else 0
+        # DLKŽ6 senesnis už naujus žodžius, todėl naujo žodžio jame nebuvimas pridėjimui neprieštarauja.
+        if d["dml6"] is not None:
+            s["dml6"] = 1 if d["dml6"] else 0
     if kind == "~" and old is not None and d["blkt_changed"] is not None and old["blkt_changed"] is not None:
         o, n = old["blkt_changed"], d["blkt_changed"]
         s["blkt"] = 1 if n >= 10 and n >= 10 * max(o, 1) else (-1 if o >= 10 and o >= 10 * max(n, 1) else 0)
@@ -997,13 +1594,10 @@ def signals(kind, d, old=None):
 
 
 def marked(v, value):
-    # Rodyklė ir reikšmė eina viename matematikos elemente, nes jis nesiskaido į eilutes.
+    # Formulėje tik rodyklė, o skaičius yra paprastas tekstas, kuris laužiasi, todėl siaurame stulpelyje nėra slinkties juostos.
     if not v:
         return value
-    # Spalva ir pusjuodis šriftas apima ir rodyklę, ir reikšmę; markdown praryja \\, todėl tarpui naudojamas \\thinspace.
-    c, a = ("green", "\\uparrow") if v > 0 else ("red", "\\downarrow")
-    # Reikšmė eina per \\text, kad matematika nepridėtų tarpų aplink / ir minusą.
-    return f"$\\color{{{c}}}{{{a}\\ \\text{{{value}}}}}$"
+    return f"{UP if v > 0 else DOWN} {value}"
 
 
 def blame(D, ef, lost, freq):
@@ -1025,11 +1619,11 @@ def blame(D, ef, lost, freq):
                 ks.update(idx.get(lw[i:], ()))
         for k in ks:
             D[k].setdefault("lost_by", []).append(w)
-    for k, d in D.items():
+    for d in D.values():
         if d.get("lost_by"):
             f = (lambda x: freq.get(x.lower(), 0)) if freq is not None else (lambda x: 0)
             d["lost_by"].sort(key=lambda x: -f(x))
-            d["lost_blkt"] = sum(f(x) for x in d["lost_by"])
+            d["lost_blkt"] = round(sum(wt(x, freq or {}) for x in d["lost_by"]))
 
 
 def credit(D, ef, new, partner):
@@ -1063,7 +1657,7 @@ def flags_facts(old, nw, new, lost, freq, matas, sem_rej, dml_rej, checked=None,
         return None
     d = dict(nw)
     S = fx["src"]
-    d.update({"flags": fx, "g": g, "l": lo, "n": len(g) + len(lo), "changed": len(g) + len(lo), "risky": [],
+    d.update({"flags": fx, "g": g, "l": lo, "g_own": len({w for w in nw["forms"] if w in newset}), "l_own": len({w for w in old["forms"] if w in lostset}), "n": len(g) + len(lo), "changed": len(g) + len(lo), "risky": [],
               "blkt": fx["benefit"], "blkt_changed": None, "lost_blkt": fx["cost"],
               "matas": sum(1 for w in S if S[w]["matas"]) if matas is not None else None,
               "sem": sum(1 for w in S if S[w]["sem"]) if sem_rej is not None else None,
@@ -1075,11 +1669,11 @@ def verdict_flags(d):
     fx = d["flags"]
     icon = fx["verdict"][0]
     word = {"✅": "priimti", "❌": "atmesti", "⚠️": "patikrinti"}[icon]
-    label = {"pablogėjimas": "blogina", "pagerėjimas": "gerina", "vartojamos formos nesikeičia": "nekenkia"}.get(fx["verdict"][1], "daug nepatvirtintų formų")
+    label = {"pablogėjimas": "blogina", "pagerėjimas": "gerina", "vartojamos formos nesikeičia": "nekenkia", "maži skaičiai": "maži skaičiai"}.get(fx["verdict"][1], "daug nepatvirtintų formų")
     # Kai tikrų formų nedingsta, o kaina maža, ją sudaro tik retų formų triukšmas, todėl sprendžia žmogus.
     if icon == "❌" and not fx["l_real_blkt"] and fx["cost"] < 10:
         icon, word, label = "⚠️", "patikrinti", "maži skaičiai"
-    return icon, word, label, f"nauda BLKT {fx['benefit']}, kaina BLKT {fx['cost']}"
+    return icon, word, label, f"nauda {rel(fx['benefit'])} ppm, kaina {rel(fx['cost'])} ppm"
 
 
 PREFIX_RE = re.compile(r"(ne|nebe|be|te|tebe)?(ap|api|at|ati|į|iš|nu|pa|par|per|pra|pri|su|už)?(si)?")
@@ -1094,8 +1688,10 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
         return freq.get(w.lower(), 0)
 
     def src(w):
-        return {"matas": matas is not None and w.lower() in matas, "sem": sem_rej is not None and w not in sem_rej,
-                "dml6": dml_rej is not None and w not in dml_rej}
+        s = {"matas": matas is not None and w.lower() in matas, "sem": sem_rej is not None and w not in sem_rej,
+             "dml6": dml_rej is not None and w not in dml_rej}
+        s["real"] = is_real(w, s["sem"], s["dml6"])
+        return s
 
     # Didelio pokyčio žodynais tikriname tik BLKT formas ir imtį, o netikrintų formų BLKT visada 0, todėl nauda nesikeičia.
     if checked is None:
@@ -1104,7 +1700,13 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
         new_c, new_u = [w for w in new if w in checked], [w for w in new if w not in checked]
         lost_c, lost_u = [w for w in lost if w in checked], [w for w in lost if w not in checked]
     S = {w: src(w) for w in new_c + lost_c}
-    real = lambda w: any(S[w].values())  # noqa: E731
+    # Dažnas kaimynas, kuris pats yra nauja forma (teisėkūras → teisėkūros), nėra paslėpta klaida.
+    newl = {w.lower() for w in new}
+    lostl = {w.lower() for w in lost}
+
+    def real(w):
+        return S[w]["real"]
+
     g_real, g_other = [w for w in new_c if real(w)], [w for w in new_c if not real(w)]
     l_real, l_err = [w for w in lost_c if real(w)], [w for w in lost_c if not real(w)]
 
@@ -1120,8 +1722,8 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
     hits, hide, hide_n, scale = [], 0.0, 0.0, 0
     if hmap is not None:
         # Visų naujų formų kaimynai jau rasti, o jų šaltiniai patikrinti, todėl skaičius tikslus.
-        hits = [(w, f(w)) + hmap[w.lower()] for w in g_other if f(w) < 50 and w.lower() in hmap]
-        hide, hide_n = sum(max(n, 1) for _, n, _, _ in hits), len(hits)
+        hits = [(w, f(w)) + hmap[w.lower()] for w in g_other if wt(w, freq) < 50 and w.lower() in hmap and hmap[w.lower()][0] not in newl]
+        hide, hide_n = sum(max(wt(w, freq), 1) for w, _, _, _ in hits), len(hits)
     # Be kaimynų rodyklės slepiamų klaidų dažnis skiriasi formoms su BLKT ir be jo, todėl kiekvieną grupę imame ir dauginame atskirai.
     groups = () if hmap is not None else ([w for w in g_other if 0 < f(w) < 50], [w for w in g_other if not f(w)])
     rnd = random.Random(0)
@@ -1131,26 +1733,32 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
         zero = not f(grp[0])
         total = len(grp) + (len(new_u) * (1 - rn) if zero else 0)
         smp = rnd.sample(grp, min(SAMPLE_FORMS, len(grp)))
-        h = [(w, f(w)) + nb for w in smp for nb in [neighbour(w, freq)] if nb]
+        h = [(w, f(w)) + nb for w in smp for nb in [neighbour(w, freq)] if nb and nb[0] not in newl]
         k = total / len(smp)
         scale = max(scale, k)
         hits += h
-        hide += sum(max(n, 1) for _, n, _, _ in h) * k
+        hide += sum(max(wt(w, freq), 1) for w, _, _, _ in h) * k
         hide_n += len(h) * k
     d = {"g_real": g_real, "g_other": g_other, "l_real": l_real, "l_err": l_err, "hits": hits, "scale": scale, "src": S,
          "hide": round(hide), "hide_n": round(hide_n), "cnt": cnt, "est": bool(new_u or lost_u),
          "has": {"matas": matas is not None, "sem": sem_rej is not None, "dml6": dml_rej is not None}}
-    d["benefit"] = sum(f(w) for w in g_real) + sum(f(w) for w in l_err)
-    d["l_real_blkt"] = sum(f(w) for w in l_real)
-    # Dingęs tikras žodis kainuoja bent vieną pavartojimą, nes BLKT jo galėjo tiesiog neužfiksuoti.
-    d["cost"] = sum(max(f(w), 1) for w in l_real) + round(len(lost_u) * rl) + d["hide"]
+    # Dingusi klaidą slėpusi forma atidengia klaidą, todėl nauda skaičiuojama taip pat kaip naujos slepiančios formos kaina.
+    uncov = [(w, f(w)) + hmap[w.lower()] for w in l_err if wt(w, freq) < 50 and w.lower() in hmap and hmap[w.lower()][0] not in lostl] if hmap is not None else []
+    uw = {w for w, _, _, _ in uncov}
+    d["uncov"], d["uncover"] = uncov, round(sum(max(wt(w, freq), 1) for w in uw))
+    d["l_err_plain"] = [w for w in l_err if w not in uw]
+    d["benefit"] = round(sum(wt(w, freq) for w in g_real) + sum(wt(w, freq) for w in d["l_err_plain"])) + d["uncover"]
+    d["l_real_blkt"] = round(sum(wt(w, freq) for w in l_real))
+    # Dingęs tikras žodis kainuoja bent vieną pavartojimą, nes tekstynai jo galėjo tiesiog neužfiksuoti.
+    d["cost"] = round(sum(max(wt(w, freq), 1) for w in l_real)) + round(len(lost_u) * rl) + d["hide"]
     if d["cost"] and 3 * d["cost"] >= d["benefit"]:
-        d["verdict"] = ("❌", "pablogėjimas")
+        # Kai tikrų formų BLKT nedingsta, o kaina maža, ją sudaro tik retų formų triukšmas, todėl sprendžia žmogus.
+        d["verdict"] = ("⚠️", "maži skaičiai") if not d["l_real_blkt"] and d["cost"] < 10 else ("❌", "pablogėjimas")
+    elif cnt["g_other"] >= 100 and d["benefit"] < 100:
+        # Daug naujų formų, kurių niekas nepatvirtina, gali būti šiukšlės kaip įtinti, o maža nauda jų neatsveria, todėl sprendžia žmogus.
+        d["verdict"] = ("⚠️", "daug nepatvirtintų naujų formų")
     elif d["benefit"] or d["cost"]:
         d["verdict"] = ("✅", "pagerėjimas")
-    elif cnt["g_other"] >= 100:
-        # Daug naujų formų, kurių niekas nepatvirtina, gali būti šiukšlės kaip įtinti, todėl sprendžia žmogus.
-        d["verdict"] = ("⚠️", "daug nepatvirtintų naujų formų")
     else:
         d["verdict"] = ("✅", "vartojamos formos nesikeičia")
     return d
@@ -1165,6 +1773,30 @@ def dic_flags(prefix):
             w, _, fl = line.strip().partition("/")
             if w:
                 out[w].add(f"{w}/{fl}" if fl else w)
+    return out
+
+
+def other_entries(a, kind, ws):
+    # Kitų įrašų formas susiejame su šaltinio įrašais per žodyno šaknis, kad žmogus matytų, kurie įrašai pasikeitė.
+    roots = (getattr(a, "roots", None) or {}).get(kind, {})
+    dicfl = (getattr(a, "dicfl", None) or {}).get(kind, {})
+    srcent = (getattr(a, "srcent", None) or {}).get(kind, {})
+    n = collections.Counter()
+    for w in ws:
+        for r in roots.get(w, ()):
+            for e in dicfl.get(r, {r}):
+                for s in srcent.get(e.split("/")[0], []):
+                    n[s] += 1
+    lines = (getattr(a, "srclines", None) or {}).get(kind, {})
+    out = []
+    # Tas pats įrašas gali būti keliuose failuose, todėl tada prie jo rašome failą.
+    many = collections.Counter(s.split(": ", 1)[1] for s in n)
+    for s, _ in n.most_common():
+        fn, e = s.split(": ", 1)
+        i = next((i for f, i, x in lines.get(e.split("/")[0], []) if f == fn and x == e), None)
+        url = entry_url(a, kind, fn, i) if i else None
+        txt = f"[`{e}`]({url})" if url else f"`{e}`"
+        out.append(txt + (f" ({fn.split('.', 1)[-1]})" if many[e] > 1 else ""))
     return out
 
 
@@ -1195,7 +1827,9 @@ def overall_rows(d, freq, roots=None, dicfl=None, srcent=None):
     for kind, grp, ws in (("+", "tikra", d["g_real"]), ("+", "nepatvirtinta", d["g_other"]), ("-", "tikra", d["l_real"]), ("-", "nežinoma", d["l_err"])):
         for w in sorted(ws, key=lambda w: (-freq.get(w.lower(), 0), w)):
             s = d["src"][w]
-            yn = lambda k: ("taip" if s[k] else "ne") if d["has"][k] else ""  # noqa: E731
+
+            def yn(k, s=s):
+                return ("taip" if s[k] else "ne") if d["has"][k] else ""
             r = root_of(kind, w)
             rows.append([kind, grp, w, r, freq.get(w.lower(), 0), yn("matas"), yn("sem"), yn("dml6"), hit.get(w, "")])
             g = groups[r]
@@ -1206,7 +1840,10 @@ def overall_rows(d, freq, roots=None, dicfl=None, srcent=None):
             elif kind == "-":
                 g["err-"] += freq.get(w.lower(), 0)
     head = [["šaknis", "šaltinio įrašai", "atsirado formų", "dingo formų", "BLKT naujų tikrų", "BLKT dingusių tikrų", "BLKT dingusių nežinomų", "pavyzdžiai +", "pavyzdžiai −"]]
-    srt = lambda ws: ", ".join(sorted(ws, key=lambda w: (-freq.get(w.lower(), 0), w))[:6])  # noqa: E731
+
+    def srt(ws):
+        return ", ".join(sorted(ws, key=lambda w: (-freq.get(w.lower(), 0), w))[:6])
+
     body = []
     for r, g in groups.items():
         stems_ = {x.split("/")[0] for x in r.split()}
@@ -1216,53 +1853,188 @@ def overall_rows(d, freq, roots=None, dicfl=None, srcent=None):
     return rows, head + body
 
 
+BLKT_TOTAL = [0]
+DLKT_N = collections.Counter()
+DLKT_LOADED = [False]
+KITI_N = collections.defaultdict(collections.Counter)
+FREQ, MATAS_N, TYPES_REF, GEN_TOTAL = [None], [None], [{}], [0]
+# MATAS v3 žodžių skaičius (lithuanian-corpora-ci-forms kortelė).
+MATAS_WORDS = 1647371
+# Nepriklausomi tekstynai; DLKT, MATAS ir Semantika susiję (bendri tekstai ir anotacija), todėl jie kartu yra vienas šaltinis.
+GROUP = "DLKT"
+
+
+def blkt_general(w):
+    # Nepriklausomas BLKT šaltinis yra bendrinė kalba, todėl teisės ir kanceliarijos pavartojimų neskaičiuojame.
+    v = TYPES_REF[0].get(w)
+    if v:
+        return sum(v[i] for i in GENERAL)
+    return FREQ[0].get(w, 0) if FREQ[0] is not None and not TYPES_REF[0] else 0
+
+
+def form_sources(w, sem_ok):
+    # Formos lygmeniu užtenka vieno pavartojimo kiekviename tekstyne, nes tekstynų sutapimas jau yra įrodymas.
+    w = w.lower()
+    s = set()
+    if blkt_general(w):
+        s.add("BLKT")
+    k = KNYGOS.get(w)
+    if k and k.get("leidykla_kiekis"):
+        s.add("knygos")
+    for name in ("KLASIUS", "LKI"):
+        if KITI_N.get(w, {}).get(name, 0):
+            s.add(name)
+    if DLKT_N.get(w) or (MATAS_N[0] is not None and MATAS_N[0].get(w)) or sem_ok:
+        s.add(GROUP)
+    return s
+
+
+def known_flags(a, w):
+    # Semantikos ir DLKŽ6 atsakymą turime tik patikrintoms formoms; kitoms jų nepriskiriame.
+    chk = getattr(a, "checked", None)
+    if chk is not None and w not in chk:
+        return False, False
+    sr, dr = getattr(a, "sem_rej", None), getattr(a, "dml_rej", None)
+    return (sr is not None and w not in sr), (dr is not None and w not in dr)
+
+
+def real_min(words):
+    # Viename tekstyne forma tikra, kai ji nėra labai reta (≥ 0,01 ppm), bet ne mažiau nei 2 pavartojimai.
+    return max(SMALL_MIN, math.ceil(PPM_RARE * words / 1e6)) if words else SMALL_MIN
+
+
+def strong_single(w):
+    # Vienas tekstynas patvirtina formą, kai ji ten nėra labai reta ir kartojasi keliuose tekstuose; viena vieta gali būti OCR ar rinkimo klaida.
+    w = w.lower()
+    docs = (BLKT_META.get(w) or (None, None))[0] or 0
+    if blkt_general(w) >= real_min(GEN_TOTAL[0]) and docs >= 2:
+        return True
+    k = KNYGOS.get(w)
+    kt = (KNYGOS_TOT.get("grozine_zodziai") or 0) + (KNYGOS_TOT.get("kita_zodziai") or 0)
+    if k and (k.get("leidykla_kiekis") or 0) >= real_min(kt) and (k.get("leidykla_knygos") or 0) >= 2:
+        return True
+    # DLKT neturi tekstų skaičiaus, todėl du pavartojimai gali būti tas pats tekstas; jam paliekame 10.
+    return DLKT_N.get(w, 0) >= SOURCE_MIN or (MATAS_N[0] is not None and MATAS_N[0].get(w, 0) >= real_min(MATAS_WORDS))
+
+
+def is_real(w, sem_ok, dml_ok):
+    # Tikra forma: ją priima DLKŽ6, ji yra ≥ 2 nepriklausomuose tekstynuose arba viename tekstyne kartojasi keliuose tekstuose.
+    return bool(dml_ok) or len(form_sources(w, sem_ok)) >= 2 or strong_single(w)
+
+
+def entry_sources(cw, sem_share):
+    # Įrašo šaltinis skaičiuojamas, kai pasikeitusių formų suma pasiekia ribą: dideliuose tekstynuose 10, mažuose 2.
+    lw = {x.lower() for x in cw}
+    out = []
+    # BLKT šaltiniu laikome tik bendrinę kalbą, nes teisės ir kanceliarijos tekstai rodo srities žodį.
+    if sum(sum(v[i] for i in GENERAL) for v in (TYPES_REF[0].get(w) for w in lw) if v) >= SOURCE_MIN:
+        out.append("BLKT")
+    if sum((KNYGOS.get(w) or {}).get("leidykla_kiekis") or 0 for w in lw) >= SOURCE_MIN:
+        out.append("knygos")
+    for name in ("KLASIUS", "LKI"):
+        if sum(KITI_N.get(w, {}).get(name, 0) for w in lw) >= SMALL_MIN:
+            out.append(name)
+    mt = sum(MATAS_N[0].get(w, 0) for w in lw) if MATAS_N[0] is not None else 0
+    if sum(DLKT_N.get(w, 0) for w in lw) >= SOURCE_MIN or mt >= SMALL_MIN or sem_share:
+        out.append(GROUP)
+    return out
+# DLKT 2025 žodžių skaičius (lithuanian-corpora-ci-forms kortelė); bendram pokyčiui jis yra vienas iš trijų didelių tekstynų.
+DLKT_WORDS = 133912379
+# Bendro pokyčio svoris: formos ppm vidurkis trijuose dideliuose tekstynuose, išreikštas BLKT pavartojimais.
+WEIGHT = {}
+
+
+def build_weight(words, types, totals):
+    gen = sum(totals[i] for i in GENERAL) if totals else 0
+    kt = (KNYGOS_TOT.get("grozine_zodziai") or 0) + (KNYGOS_TOT.get("kita_zodziai") or 0)
+    if not gen or not kt or not DLKT_LOADED[0] or not BLKT_TOTAL[0]:
+        return
+    for w in {x.lower() for x in words}:
+        v = types.get(w) if types else None
+        b = sum(v[i] for i in GENERAL) * 1e6 / gen if v else 0
+        k = KNYGOS.get(w)
+        q = ((k["grozine"] or 0) + (k["kita"] or 0)) * 1e6 / kt if k else 0
+        dl = DLKT_N.get(w, 0) * 1e6 / DLKT_WORDS
+        WEIGHT[w] = (b + q + dl) / 3 * BLKT_TOTAL[0] / 1e6
+
+
+def extend_weight(a, words, totals):
+    # Dažnų kaimynų tekstynų dažniai neįkelti iš anksto, todėl juos skaitome tik rodomoms eilutėms.
+    want = {w.lower() for w in words} - set(WEIGHT)
+    if not want or not WEIGHT:
+        return
+    load_knygos(getattr(a, "knygos", None), want)
+    load_kiti(getattr(a, "kiti_path", None), want)
+    types = {}
+    if a.blkt and a.blkt.endswith(".parquet"):
+        import pyarrow.compute as pc
+        import pyarrow.parquet as pq
+        cols = ["kanceliarija" if x == "dok" else x for x in TYPES]
+        tb = pq.read_table(a.blkt, columns=["forma_maz"] + cols)
+        tb = tb.filter(pc.is_in(tb.column("forma_maz"), value_set=pa_array(sorted(want))))
+        for r in tb.to_pylist():
+            types[r["forma_maz"]] = [r[c] or 0 for c in cols]
+    build_weight(want, types, totals)
+
+
+def wt(w, freq):
+    return WEIGHT.get(w.lower(), 0) if WEIGHT else freq.get(w.lower(), 0)
+
+
+def rel(x):
+    # Nauda ir kaina rodomos santykiniu dydžiu (ppm), kad nepriklausytų nuo tekstyno dydžio.
+    if x is None:
+        return ""
+    return fppm(x * 1e6 / BLKT_TOTAL[0]) if BLKT_TOTAL[0] and x else str(x)
+
+
 def overall_lines(d, freq, run_url=None, roots_link=None):
     def f(w):
         return freq.get(w.lower(), 0)
 
     def ex(ws):
-        return ", ".join(sorted(ws, key=lambda w: (-f(w), w))[:8])
+        return ", ".join(sorted(ws, key=lambda w: (-wt(w, freq), w))[:8])
 
     def s(ws):
-        return sum(f(w) for w in ws)
+        return round(sum(wt(w, freq) for w in ws))
 
     def cell(v, value):
-        # Rodyklė ir skaičius eina vienoje formulėje kaip įrašų lentelėje, o trumpas ~ vietoj žodžio neleidžia atsirasti slinkties juostai.
-        value = str(value)
-        if not value.startswith("~"):
-            return marked(v, value)
-        # Matematikos tekste ~ yra tarpas, todėl apytikrį skaičių žymime {\sim}: skliaustai neleidžia tarpų aplink jį.
-        c, a = ("green", "\\uparrow") if v > 0 else ("red", "\\downarrow")
-        return f"$\\color{{{c}}}{{{a}\\ {{\\sim}}\\text{{{value[1:]}}}}}$"
+        return marked(v, str(value))
 
     def n(k):
         # Kai dalis formų netikrinta, skaičius apytikris, todėl žymimas ~.
-        return ("~" if d.get("est") else "") + str(d["cnt"][k])
+        return ("~" if d.get("est") else "") + spaced(d["cnt"][k])
 
+    # Eilutė rodo kainą, nes ji lemia sprendimą: dingusi tikra forma kainuoja bent vieną pavartojimą.
+    lr_cost = d["cost"] - d["hide"]
     icon, word = d["verdict"]
     # Nuoroda veda į šaknų CSV, nes dingusias tikras formas žmogus tikrina pagal įrašus su žymomis.
     lost_label = f"[dingo tikrų žodžių formų]({roots_link})" if roots_link else "dingo tikrų žodžių formų"
     if d["cost"]:
         q = d["benefit"] / d["cost"]
-        ratio = f"{q:.0f}" if q >= 10 else f"{q:.1f}".replace(".", ",")
-        ratio = f"Nauda / kaina {ratio} : 1 (❌, kai mažiau nei 3 : 1)."
+        ratio = "> 1000" if q > 1000 else (f"{q:.0f}" if q >= 10 else f"{q:.1f}".replace(".", ","))
+        ratio = f"Nauda / kaina {ratio} : 1 (❌, kai ne daugiau kaip 3 : 1)."
     else:
         ratio = "Kainos nėra."
     L = ["### Bendras žodyno pokytis", "",
          f"{colored(icon.replace(chr(0xFE0F), '') + ' ' + word, icon)} {ratio}", "",
-         f"- Nauda BLKT {marked(1 if d['benefit'] else 0, str(d['benefit']))}: naujos tikrų žodžių formos ir vėl žymimos klaidos.",
-         f"- Kaina BLKT {marked(-1 if d['cost'] else 0, str(d['cost']))}: dingusios tikrų žodžių formos ir naujos formos, kurios gali paslėpti dažno žodžio klaidą.", "",
-         "| Pokytis | Formų | BLKT | Pavyzdžiai |", "|---|---|---|---|",
-         f"| ➕ atsirado tikrų žodžių formų | {n('g_real')} | {cell(1 if s(d['g_real']) else 0, s(d['g_real']))} | {ex(d['g_real'])} |",
-         f"| ➕ atsirado formų, kurių šaltiniai neturi (dažniausiai tikros retos formos) | {n('g_other')} | {s(d['g_other'])} | {ex(d['g_other'])} |",
-         f"| ➖ {lost_label} | {n('l_real')} | {cell(-1 if s(d['l_real']) else 0, s(d['l_real']))} | {ex(d['l_real'])} |",
-         f"| ➖ dingo formų, kurių šaltiniai neturi (dažniausiai klaidos) | {n('l_err')} | {cell(1 if s(d['l_err']) else 0, s(d['l_err']))} | {ex(d['l_err'])} |"]
+         f"- Nauda {marked(1 if d['benefit'] else 0, rel(d['benefit']))} ppm: naujos tikrų žodžių formos, dingusios nepatvirtintos formos ir dingusios formos, kurios slėpė dažno žodžio klaidą (kiekviena bent vienas pavartojimas).",
+         f"- Kaina {marked(-1 if d['cost'] else 0, rel(d['cost']))} ppm: dingusios tikrų žodžių formos ir naujos formos, kurios gali paslėpti dažno žodžio klaidą (kiekviena forma bent vienas pavartojimas, nes tekstynai jos galėjo neužfiksuoti).",
+         ("- Nauda ir kaina yra formų dažnių (ppm – paminėjimai milijonui žodžių) vidurkis šaltiniuose." if WEIGHT
+          else "- Nauda ir kaina yra pavartojimai milijonui BLKT žodžių (ppm)."), "",
+         "| Pokytis | Formų | Dažnis, ppm | Pavyzdžiai |", "|---|---|---|---|",
+         f"| ➕ atsirado tikrų žodžių formų | {n('g_real')} | {cell(1 if s(d['g_real']) else 0, rel(s(d['g_real'])))} | {ex(d['g_real'])} |",
+         f"| ➕ atsirado nepatvirtintų formų (netenkina tikros formos sąlygų) | {n('g_other')} | {rel(s(d['g_other']))} | {ex(d['g_other'])} |",
+         f"| ➖ {lost_label} | {n('l_real')} | {cell(-1 if lr_cost else 0, ('~' if d.get('est') else '') + rel(lr_cost))} | {ex(d['l_real'])} |",
+         f"| ➖ dingo nepatvirtintų formų (dažniausiai klaidos) | {n('l_err')} | {cell(1 if s(d['l_err_plain']) else 0, rel(s(d['l_err_plain'])))} | {ex(d['l_err'])} |"]
+    if d["uncov"]:
+        ux = ", ".join(f"*{w}* → *{nb}*" for w, _, nb, _ in sorted(d["uncov"], key=lambda x: -x[3])[:6])
+        L.append(f"| ✅ dingusios formos slėpė klaidą (dabar ji matoma) | {spaced(len(d['uncov']))} | {cell(1, rel(d['uncover']))} | {ux} |")
     if d["hits"]:
         hx = ", ".join(f"*{w}* → *{nb}*" for w, _, nb, _ in sorted(d["hits"], key=lambda x: -x[3])[:6])
         approx = "" if d["scale"] <= 1 else "~"
-        L.append(f"| ⚠️ naujos formos gali paslėpti klaidą | {approx}{d['hide_n']} | {cell(-1 if d['hide'] else 0, approx + str(d['hide']))} | {hx} |")
-    note = " Nuoroda prie dingusių tikrų formų atsisiunčia *saknys.csv*: visos pasikeitusios formos, sugrupuotos pagal šaknį su žymomis ir šaltinio įrašais." if roots_link else ""
-    L += ["", f"Rodyklės: {UP} pokytis gerina žodyną, {DOWN} blogina, be rodyklės: verdikto nelemia. *~*: apytikriai, pagal atsitiktinę imtį.{note}", ""]
+        L.append(f"| ⚠️ naujos formos gali paslėpti klaidą | {approx}{spaced(d['hide_n'])} | {cell(-1 if d['hide'] else 0, approx + rel(d['hide']))} | {hx} |")
+    L += ["", f"Rodyklės: {UP} pokytis gerina žodyną, {DOWN} blogina, be rodyklės: verdikto nelemia. *~*: apytikriai, pagal atsitiktinę imtį.", ""]
     L += size_lines(d.get("size"))
     return L
 
@@ -1275,18 +2047,29 @@ def size_lines(sz):
         return f"{x:,.{n}f}".replace(",", " ").replace(".", ",")
 
     def pct(a, b):
-        return f"{'+' if b >= a else '−'}{dec(abs(b - a) * 100 / a, 0)} %" if a else ""
+        # Maži pokyčiai rodomi dviem skaitmenimis po kablelio, kad +0,04 % nevirstų +0 %.
+        if not a:
+            return ""
+        p = abs(b - a) * 100 / a
+        if p and p < 0.005:
+            return "≈0 %"
+        return f"{'+' if b >= a else '−'}{dec(p, 0 if p >= 1 or p == 0 else 2)} %"
 
-    rows = [("Formos", 1, 0, "forms"), ("Šaknys (.dic eilutės)", 1, 0, "roots"),
+    rows = [("Formos", 1, 0, "forms"), ("Žodyno eilutės (.dic)", 1, 0, "roots"),
             (".dic failas, MB", 1e6, 2, "dic"), ("Hunspell atmintis, MB", 1e6, 1, "mem")]
     L = ["#### 📦 Žodyno dydis", "", "| | Prieš | Po | Pokytis | Pokytis % |", "|---|--:|--:|--:|--:|"]
     for name, div, n, k in rows:
         b, h = sz.get(k) or (None, None)
         if b is None or h is None:
             continue
-        diff = dec(abs(h - b) / div, n)
-        L.append(f"| {name} | {dec(b / div, n)} | {dec(h / div, n)} | {'+' if h >= b else '−'}{diff} | {pct(b, h)} |")
-    return L + ["", "Formos: visos skirtingos unmunch formos. Hunspell atmintis: didžiausia proceso atmintis, kai jis įkelia žodyną.", ""]
+        # Pokytis skaičiuojamas iš rodomų suapvalintų reikšmių, kad lentelė sutaptų (ne 14,7 → 14,6 ir −0,0).
+        rb, rh = round(b / div, n), round(h / div, n)
+        # Atmintis tarp CI paleidimų svyruoja ±0,3 MB net tam pačiam žodynui, todėl mažesnis pokytis nėra tikras.
+        if k == "mem" and round(abs(rh - rb), n) <= MEM_NOISE_MB:
+            L.append(f"| {name} | {dec(rb, n)} | {dec(rh, n)} | ≈0 | ≈0 % |")
+            continue
+        L.append(f"| {name} | {dec(rb, n)} | {dec(rh, n)} | {'+' if rh >= rb else '−'}{dec(abs(rh - rb), n)} | {pct(rb, rh) if div != 1 else pct(b, h)} |")
+    return L + [""]
 
 
 def risk_ratio(d):
@@ -1304,9 +2087,21 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         src.append("[DLKŽ6 žodynas (DML6)](https://huggingface.co/datasets/andriusval/dml6-hunspell)")
     if vlkk is not None:
         src.append("[VLKK neteiktini žodžiai](https://huggingface.co/datasets/andriusval/vlkk-language-errors)")
+    blkt_total = sum(totals) if totals else 0
+    BLKT_TOTAL[0] = blkt_total
+    build_weight(set(new) | set(lost) | {w for ws in ef.values() for w in ws}, types, totals)
+    if KNYGOS_TOT:
+        src.append("[dažniai knygose](https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms)")
+
+    def bppm(x):
+        # BLKT dydis 4 mlrd. žodžių, todėl absoliutus skaičius be dydžio nieko nesako; rodome ppm.
+        if x is None:
+            return ""
+        return fppm(x * 1e6 / blkt_total) if blkt_total and x else str(x)
+
     budget = {"n": getattr(a, "risk_limit", RISK_LIMIT), "until": time.time() + getattr(a, "risk_seconds", RISK_SECONDS), "cut": False}
     # Paieškos riba bendra, todėl mažus įrašus tikriname pirmus: didelės veiksmažodžių šeimos neturi suvalgyti visos ribos.
-    D = {k: facts(k, ws, new, lost, freq, matas, sem, types, totals, dml, budget, vlkk) for k, ws in sorted(ef.items(), key=lambda kv: len(kv[1]))}
+    D = {k: facts(k, ws, new, lost, freq, matas, sem, types, totals, dml, budget, vlkk, getattr(a, "kiti", None)) for k, ws in sorted(ef.items(), key=lambda kv: len(kv[1]))}
     blame(D, ef, lost, freq)
     pr = pairs([e for s, e in D if s == "+"], [e for s, e in D if s == "-"])
     paired = {("-", r) for r, x in pr} | {("+", x) for r, x in pr}
@@ -1350,20 +2145,20 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
             # Naujas įrašas tik atima formas, todėl skiltys rodo dingusias formas kaip pašalinimo eilutėje.
             rows.append((verdict_pair(old, nw), f"{box('-', r)} → {box('+', x)}", old, None, hidden(old, nw), signals("-", old), x, ("~", r)))
             continue
-        rows.append((verdict_pair(old, nw), f"{box('-', r)} → {box('+', x)}", nw, old, hidden(old, nw), signals("~", nw, old), x, ("~", r)))
-    for k in D:
+        rows.append((verdict_pair(old, nw, "/" not in r and "/" in x), f"{box('-', r)} → {box('+', x)}", nw, old, hidden(old, nw), signals("~", nw, old), x, ("~", r)))
+    for k, dk in D.items():
         if k in paired:
             continue
         if k[0] == "+":
-            rows.append((verdict_add(D[k]), link('+', k[1]), D[k], None, hidden(None, D[k]), signals("+", D[k]), k[1], ("+", k[1])))
+            rows.append((verdict_add(dk), link('+', k[1]), dk, None, hidden(None, dk), signals("+", dk), k[1], ("+", k[1])))
         else:
-            rows.append((verdict_rem(D[k]), link('-', k[1]), D[k], None, hidden(D[k], None), signals("-", D[k]), k[1], ("-", k[1])))
+            rows.append((verdict_rem(dk), link('-', k[1]), dk, None, hidden(dk, None), signals("-", dk), k[1], ("-", k[1])))
     order = {"❌": 0, "⚠️": 1, "✅": 2}
     # Rizikingiausi įrašai eina pirmi, nes netilpusi lentelės dalis komentare nerodoma.
     rows.sort(key=lambda x: (order[x[0][0]], -risk_ratio(x[2]), -(x[2]["blkt"] or 0)))
     a.csv_rows = [["veiksmas", "įrašas", "naujas įrašas", "sprendimas", "priežastis", "slepia", "atidengia", "formų", "BLKT", "BLKT buvo", "MATAS", "Semantika", "DLKŽ6", "DLKŽ6 šaknis", "kaina",
                    "bendrinė ppm", "dokumentuose", "šaltinių", "VLKK"]]
-    for (icon, word, label, extra), what, d, old, hid, sg, entry, (kind, first) in rows:
+    for (_icon, word, label, _extra), _what, d, old, _hid, _sg, entry, (kind, first) in rows:
         # Taisymo eilutė be senojo įrašo yra tik formų pašalinimas, todėl jos formos atidengia klaidas.
         c, g = hid_counts(old, d) if kind == "~" and old else (hid_counts(None, d) if kind == "+" else hid_counts(d, None))
         a.csv_rows.append([kind, first, entry if kind in ("~", "ž") else "", word, label, c, g, d["n"], d["blkt"], old["blkt"] if old else "",
@@ -1374,18 +2169,27 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
     ov = overall(new, lost, freq, matas, getattr(a, "sem_rej", None), getattr(a, "dml_rej", None), getattr(a, "checked", None), getattr(a, "hmap", None)) if (new or lost) else None
     if ov:
         ov["size"] = getattr(a, "size", None)
+        sz0 = ov["size"] or {}
+        # Kriterijus: .dic failas ir atmintis per leidimą auga ne daugiau nei 10 %, todėl didesnį augimą tikrina žmogus.
+        grow = [k for k in ("dic", "mem") if sz0.get(k) and sz0[k][0] and (sz0[k][1] - sz0[k][0]) * 100 > SIZE_LIMIT_PCT * sz0[k][0]]
+        if grow and ov["verdict"][0] == "✅":
+            ov["verdict"] = ("⚠️", f"dydis auga daugiau nei {SIZE_LIMIT_PCT} %")
     _, a.root_rows = overall_rows(ov, freq, getattr(a, "roots", None), getattr(a, "dicfl", None), getattr(a, "srcent", None)) if ov else (None, None)
     if rows:
         # Įrašų sprendimai ir bendras pokytis gali skirtis, todėl antraštėje rodome abu.
         tot = f" Bendras žodyno pokytis: **{ov['verdict'][0]} {ov['verdict'][1]}**." if ov else ""
         L.append(f"**Siūlymas: ✅ priimti {cnt['✅']}, ⚠️ patikrinti {cnt['⚠️']}, ❌ atmesti {cnt['❌']}.**{tot} Botas tik siūlo; sprendžia žmogus.")
         if cnt["⚠️"]:
-            L.append(f"Jūsų sprendimo reikia {cnt['⚠️']} įrašams (⚠️).")
+            n_ = cnt["⚠️"]
+            L.append(f"Jūsų sprendimo reikia {n_} {'įrašui' if n_ % 10 == 1 and n_ % 100 != 11 else 'įrašams'} (⚠️).")
     elif ov:
         # Kai įrašų siūlymų nėra (pvz., pakeistas žodyno surinkimas ar .aff), sprendimą rodo bendras formų įvertinimas.
         why = "Įrašai nesikeitė" if not add and not rem else "Įrašų per daug, kad būtų vertinami po vieną"
         L.append(f"**Siūlymas: {ov['verdict'][0]} {ov['verdict'][1]}.** {why}, todėl vertinamos visos pasikeitusios formos. Botas tik siūlo; sprendžia žmogus.")
-    L += ["", f"Bazė `{a.base[:12]}`. Įrašų pridėta {len(add) - len(flag_pairs)}, pašalinta {len(rem) - len(flag_pairs)}{f', pakeistos žymos {len(flag_pairs)}' if flag_pairs else ''}; priimamų formų atsirado {len(new)}, dingo {len(lost)}. Šaltiniai: {', '.join(src)}.", ""]
+    sz = getattr(a, "size", None) or {}
+    # Kai įrašai tie patys, o surinkto žodyno šaknys kitos, skaitytojui reikia žinoti, iš kur pokytis.
+    rebuilt = " Surinktas žodynas vis tiek pasikeitė (žodyno surinkimo įrankiai ar .aff)." if not add and not rem and any(sz.get(k) and sz[k][0] != sz[k][1] for k in ("roots", "dic")) else ""
+    L += ["", f"Bazė `{a.base[:12]}`. Įrašų pridėta {spaced(len(add) - len(flag_pairs))}, pašalinta {spaced(len(rem) - len(flag_pairs))}{f', pakeistos žymos {spaced(len(flag_pairs))}' if flag_pairs else ''}; priimamų formų atsirado {spaced(len(new))}, dingo {spaced(len(lost))}.{rebuilt}", ""]
     if ov:
         # Artefakto adresas žinomas tik po įkėlimo, todėl workflow pakeičia šią žymę tikru adresu.
         L += overall_lines(ov, freq, getattr(a, "run_url", None), "SAKNYS_URL" if getattr(a, "sakniu_csv", None) else None)
@@ -1396,57 +2200,82 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         L += [f"⚠️ Įrašų daugiau nei {MAX_ENTRIES}, todėl siūlymų kiekvienam įrašui nėra; žemiau tik formų pokyčiai. Tokį PR verta skaidyti.", ""]
         if freq is not None and new:
             hm = getattr(a, "hmap", None) or hide_map(new, freq)
-            hits = [(w, freq.get(w.lower(), 0)) + hm[w.lower()] for w in new if w.lower() in hm and (matas is None or w.lower() not in matas)]
+            hits = [(w, freq.get(w.lower(), 0)) + hm[w.lower()] for w in new if w.lower() in hm and not is_real(w, *known_flags(a, w))]
             L += [f"Slepiamos klaidos: iš {len(new)} naujų formų {len(hits)} gali paslėpti dažno žodžio klaidą."
                   + (" Pvz.: " + ", ".join(f"*{w}* → *{nb}*" for w, _, nb, _ in sorted(hits, key=lambda x: -x[3])[:10]) if hits else ""), ""]
     if not new and not lost and not D:
         L.append("Priimamų formų aibė nepasikeitė.")
         a.full_md = "\n".join(L)
         return a.full_md
-    used = []
     frows = [r for r in rows if r[7][0] == "ž"]
     mrows = [r for r in rows if r[7][0] != "ž"]
     if frows:
         # Žymų keitimas ir prideda, ir atima formas, todėl jam atskira lentelė be šaltinių stulpelių, kurie čia nieko nesako.
         L += ["Žymų keitimas: šaknis ta pati, keičiasi tik žymos.", "",
-              "| Įrašas | Sprendimas | Atsirado formų | Dingo formų | Nauda BLKT | Kaina BLKT | Kodėl |", "|---|---|---|---|---|---|---|"]
-        for (icon, word, label, extra), what, d, old, hid, sg, entry, _ in frows:
+              "| Įrašas | Sprendimas | Atsirado formų | Dingo formų | Nauda | Kaina | Kodėl |", "|---|---|---|---|---|---|---|"]
+        for (icon, word, label, _extra), what, d, _old, _hid, _sg, entry, _ in frows:
             fx = d["flags"]
             t = "~" if fx.get("est") else ""
-            if label not in used:
-                used.append(label)
             word = colored(icon.replace("\N{VARIATION SELECTOR-16}", "") + " " + word, icon)
-            why = colored(label, icon) + ": " + ekalba(stem_of(entry))
-            L.append(f"| {what} | {word} | {len(d['g'])} (tikrų {t}{fx['cnt']['g_real']}) | {len(d['l'])} (tikrų {t}{fx['cnt']['l_real']}) | "
-                     f"{marked(1 if fx['benefit'] else 0, str(fx['benefit']))} | {marked(-1 if fx['cost'] else 0, str(fx['cost']))} | {why} |")
-        L += ["", "Įrašui priskiriamos ir kitų įrašų formos, kurių galas yra jo forma (pvz., nebe|at|pažino → pažino). "
-              "Tikros formos: jas turi MATAS arba priima Semantika ar DLKŽ6. "
-              f"Nauda {UP}: naujų tikrų formų ir dingusių klaidų BLKT; kaina {DOWN}: dingusių tikrų formų ir galimai slepiamų klaidų BLKT.", ""]
+            why = SHORT.get(label, label) + " " + ekalba(stem_of(entry))
+            L.append(f"| {what} | {word} | {spaced(len(d['g']))} (savų {spaced(d['g_own'])}, tikrų {t}{spaced(fx['cnt']['g_real'])}) | {spaced(len(d['l']))} (savų {spaced(d['l_own'])}, tikrų {t}{spaced(fx['cnt']['l_real'])}) | "
+                     f"{marked(1 if fx['benefit'] else 0, rel(fx['benefit']))} | {marked(-1 if fx['cost'] else 0, rel(fx['cost']))} | {why} |")
+        L += ["", ("Įrašui priskiriamos ir kitų įrašų formos, kurių galas yra jo forma (pvz., nebe|at|pažino → pažino); *savų*: paties įrašo formos. "
+              "Tikra forma: ją priima DLKŽ6, ji yra ≥ 2 nepriklausomuose tekstynuose (BLKT be teisės ir kanceliarijos tekstų, knygos, KLASIUS, LKI ir DLKT, MATAS ir Semantika kartu kaip vienas) arba viename tekstyne nėra labai reta ir kartojasi (≥ 0,01 ppm ir ≥ 2 pavartojimai; BLKT ir knygose ≥ 2 tekstuose, DLKT ≥ 10 pavartojimų). "
+              f"Nauda {UP} ir kaina {DOWN} ppm: naujų tikrų formų ir dingusių nepatvirtintų formų dažnis; dingusių tikrų formų ir galimai slepiamų klaidų dažnis."), ""]
     if mrows:
-        hdr = "| Įrašas | Sprendimas | Slepia | Formų | BLKT | MATAS | Semantika |" + (" DLKŽ6 |" if dml is not None else "") + " Kodėl |"
+        hdr = "| Įrašas | Sprendimas | Kodėl | Slepia, ppm (formas) | Formų |" + (" DLKŽ6 turi, aff |" if dml is not None else "") + f" Sem2 turi, aff | Grožinė, ppm (buvo) | Kita, ppm (buvo) | Tekstynai | Tekstų dalis, % | Laikas (nuo metų, dažnis nuo {NAUJI_METAI} m.), ppm (buvo) |"
         L += [hdr, "|" + "---|" * (hdr.count("|") - 1)]
         head_len = len(L)
-        for (icon, word, label, extra), what, d, old, hid, sg, entry, _ in mrows:
+        changed_all = set(new) | set(lost)
+        for (icon, word, label, _extra), what, d, old, hid, sg, entry, _ in mrows:
             n = d["n"]
-            formu = str(n)
-            blkt, was = num(d["blkt"]), ""
-            # Sena reikšmė eina už formulės, nes ilga formulė siauroje skiltyje gauna slinkties juostą.
-            if old is not None and d["blkt_changed"] is not None:
-                blkt, was = str(d["blkt_changed"]), f" (buvo {old['blkt_changed']})"
-            if label not in used:
-                used.append(label)
-            why = colored(label, icon) + (" " + extra if extra else "")
-            if vlkk_text(d):
-                why += "; " + vlkk_text(d)
-            why += ": " + ekalba(stem_of(entry))
+            formu = spaced(n)
+            # Taisymui rodoma ir sena reikšmė, kad matytųsi, kuri rašyba vartojama.
+            def pp(k, d=d, old=old):
+                v = fppm(d[k]) if d.get(k) is not None else ""
+                if old is not None and old.get(k) is not None:
+                    v += f" ({fppm(old[k])})"
+                return v
+            # Kodėl langelyje tik trumpa priežastis; dublio priežastis veda į kitą įrašą su ta pačia šaknimi.
+            why = dup_link(a, SHORT.get(label, label), label, entry, what)
+            v = d.get("vlkk")
+            if v:
+                # Teiktina forma rodoma atskirai nuo priežasties, kad neatrodytų kaip atmetimo priežastis.
+                vl = f"[VLKK]({vlkk_url(stem_of(entry), v)})"
+                why += f"; {vl} teiktina: {v[1]}" if v[1] else f"; {vl} neteiktinas"
+            why += " " + ekalba(stem_of(entry))
             # GitHub emoji žymę ⚠️ įterpia ir į matematiką, todėl naudojame paprastą simbolį be emoji varianto.
             word = colored(icon.replace("\N{VARIATION SELECTOR-16}", "") + " " + word, icon)
-            m = f"{d['matas']}/{n}" if d["matas"] is not None else ""
-            s = f"{d['sem']}/{n}" if d["sem"] is not None else ""
+            # Skaičius yra nepriklausomų tekstynų skaičius, kaip ir priežastyje „šaltinių N“; susiję tekstynai rodomi kartu.
+            corp = d.get("source_names") or []
+            m = f"{len(corp)}: {', '.join(corp)}" if corp else "0"
+            if len(d.get("form_src") or []) >= 2 and set(d["form_src"]) - set(corp):
+                m += f" (formų: {', '.join(d['form_src'])})"
+            fm = getattr(a, "fmap", None) or {}
+            # Kai įrašas nekeičia formų, skaičius 0/0 nieko nesako, todėl langelis tuščias.
+            chg = [w for w in d["forms"] if w in changed_all]
+            sug_s = suggest(fm.get('sem'), stem_of(entry))
+            if not sug_s and d["sem"] and sem is not None:
+                sug_s = other_roots(a, "sem", [w for w in chg if w in sem], stem_of(entry))
+            s = f"{d['sem']}/{n}{sug_s}" if d["sem"] is not None and n else ""
             dm = ""
             if dml is not None:
-                dm = f" {marked(sg['dml6'], str(d['dml6']) + '/' + str(n))} |"
-            L.append(f"| {what} | {word} | {hid} | {formu} | {marked(sg['blkt'], blkt)}{was} | {marked(sg['matas'], m)} | {marked(sg['sem'], s)} |{dm} {why} |")
+                sug_d = suggest(fm.get('dml'), stem_of(entry))
+                if not sug_d and d["dml6"]:
+                    sug_d = other_roots(a, "dml", [w for w in chg if w in dml["forms"]], stem_of(entry))
+                dm = f" {marked(sg['dml6'], str(d['dml6']) + '/' + str(n) + sug_d) if n else ''} |"
+            # Dažnio rodyklė dedama prie didesnio iš dviejų dažnių, nes ji vertina bendrą bendrinės kalbos dažnį.
+            big = (d.get("ppm_groz") or 0) >= (d.get("ppm_kita") or 0)
+            gk = (marked(sg['blkt'], pp('ppm_groz')), pp('ppm_kita')) if big else (pp('ppm_groz'), marked(sg['blkt'], pp('ppm_kita')))
+            pct = ("< 0,001" if d["docs_pct"] < 0.001 else fppm(d["docs_pct"])) if d.get("docs_pct") else "0"
+            # Laiko langelis sujungia kategoriją, pirmuosius metus ir dabartinį dažnį, kad lentelė būtų siauresnė.
+            laikas = ", ".join(x for x in (d.get("trend", ""), str(d["first"]) if d.get("first") else "",
+                                           pp('ppm_2016') if d.get("ppm_2016") is not None else "") if x)
+            # Kodėl langelyje paliekame tik priežastį ir nuorodas: skaičiai yra kituose stulpeliuose.
+            why_short = re.sub(r"\s+", " ", why).strip()
+            L.append(f"| {what} | {word} | {why_short} | {hid} | {formu} |{dm} {marked(sg['sem'], s)} | {gk[0]} | {gk[1]} | "
+                     f"{marked(sg['matas'], m)} | {pct} | {laikas} |")
         table = L[head_len:]
         # Darbo santrauka talpina iki 1 MiB, todėl visa lentelė eina ten, o komentarui lentelei paliekame 40 000 baitų.
         size, shown = len("\n".join(L[:head_len]).encode("utf-8")), 0
@@ -1462,18 +2291,12 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         note_at = len(L)
         if shown < len(mrows):
             rest = collections.Counter(r[0][0] for r in mrows[shown:])
-            L += ["", f"⚠️ Lentelė netilpo į komentarą: parodyta {shown} iš {len(mrows)} įrašų, pirmiausia ❌ ir ⚠️. "
-                  f"Nerodyta: ✅ {rest['✅']}, ⚠️ {rest['⚠️']}, ❌ {rest['❌']}; {full}."]
+            L += ["", (f"⚠️ Lentelė netilpo į komentarą: parodyta {shown} iš {len(mrows)} įrašų, pirmiausia ❌ ir ⚠️. "
+                       f"Nerodyta: ✅ {rest['✅']}, ⚠️ {rest['⚠️']}, ❌ {rest['❌']}; {full}.")]
         if budget["cut"]:
             L += ["", f"⚠️ Slepiamų klaidų paieška sustojo po {getattr(a, 'risk_limit', RISK_LIMIT)} formų, todėl dalies įrašų stulpelis *Slepia* neišsamus."]
-        reasons = [f"- **{u}**: {REASONS[u]}" for u in used if u in REASONS]
-        L += ["", f"Rodyklės: {UP} šaltinis palaiko pakeitimą, {DOWN} prieštarauja, be rodyklės: sprendimo nelemia. "
-              f"*Slepia*: {DOWN} +N: tiek formų paslėps dažno žodžio klaidą, {UP} −N: tiek klaidų Hunspell vėl pažymės. "
-              "*BLKT*: kiek kartų įrašo formos pasitaiko BLKT (taisymui: nauja ir sena reikšmė). "
-              "MATAS, Semantika ir DLKŽ6 rodo, kiek įrašo formų jie turi."]
-    if rows:
-        reasons = [f"- **{u}**: {REASONS[u]}" for u in used if u in REASONS]
-        L += ["", "<details><summary>Ką reiškia priežastys</summary>", ""] + reasons + ["", "</details>"]
+        # Įrašų lentelėje rodyklė reiškia šaltinio balsą, o ne žodyno pokytį, todėl ją paaiškiname atskirai.
+        L += ["", f"Įrašų lentelėje rodyklė rodo, ar šaltinis palaiko pakeitimą ({UP}) ar jam prieštarauja ({DOWN}); be rodyklės šaltinis sprendimo nelemia."]
     own_new = {w for k, ws in ef.items() if k[0] == "+" for w in ws} | {w for d in flag_rows for w in d["g"]}
     own_lost = {w for k, ws in ef.items() if k[0] == "-" for w in ws} | {w for d in flag_rows for w in d["l"]}
     other_new = [w for w in new if w not in own_new]
@@ -1487,38 +2310,89 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
     if other_new or other_lost:
         # Tokie pokyčiai kyla iš kitų įrašų, nes žodyno surinkimas sujungia įrašus su priešdėliais.
         note = ("Įrašų per daug, todėl čia visos pasikeitusios formos, taip pat ir lentelėje nerodytų įrašų." if cut
-                else "Šios formos pasikeitė ne dėl pačių pakeistų įrašų formų. Patikrinkite, ar tai norima.")
-        L += ["", "### ⚠️ Kiti pokyčiai", "", note, ""]
+                else "Šios formos priklauso kitiems įrašams: žodyno surinkimas (sutrauka.py) juos sujungė kitaip. Patikrinkite, ar tai norima.")
+        L += ["", "### ⚠️ Kiti pokyčiai", ""] + ([note, ""] if cut else [])
         for title, ws in (("Atsirado", other_new), ("Dingo", other_lost)):
             if ws:
+                ents = [] if cut else other_entries(a, "+" if title == "Atsirado" else "-", ws)
                 f = (lambda w: freq.get(w.lower(), 0)) if freq is not None else (lambda w: 0)
                 blkt = sum(f(w) for w in ws) if freq is not None else None
                 ex = ", ".join(sorted(ws, key=lambda w: (-f(w), w))[:8])
-                L.append(f"- {title} formų: {len(ws)} (BLKT {num(blkt)}), pvz.: {ex}")
+                money = ""
+                if ov and freq is not None:
+                    # Nauda ir kaina skaičiuojamos kaip bendrame pokytyje, kad įrašų ir šių formų sumos sutaptų su bendra.
+
+                    def real(w):
+                        return ov["src"].get(w, {}).get("real", False)
+
+                    if title == "Atsirado":
+                        wsset = set(ws)
+                        money = f"; nauda {rel(round(sum(wt(w, freq) for w in ws if real(w))))} ppm, kaina {rel(round(sum(max(wt(w, freq), 1) for w, _, _, _ in ov['hits'] if w in wsset)))} ppm"
+                    else:
+                        uw = {w for w, _, _, _ in ov.get("uncov", [])}
+                        money = f"; nauda {rel(round(sum(max(wt(w, freq), 1) if w in uw else wt(w, freq) for w in ws if not real(w))))} ppm, kaina {rel(round(sum(max(wt(w, freq), 1) for w in ws if real(w))))} ppm"
+                usage = f"{rel(blkt)} ppm{money}" if blkt else "0 ppm"
+                if ents:
+                    shown_e = ", ".join(ents[:8]) + (f" ir dar {len(ents) - 8}" if len(ents) > 8 else "")
+                    L.append(f"- {title} {spaced(len(ws))} {kiek(len(ws), 'forma', 'formos', 'formų')} iš {spaced(len(ents))} {kiek(len(ents), 'įrašo, kurio', 'įrašų, kurių', 'įrašų, kurių')} PR nekeitė: {shown_e}. "
+                             f"PR pakeitė kitus tos šaknies įrašus, todėl sutrauka.py šiuos įrašus sujungia kitaip. "
+                             + (f"Formų dažnis {usage}. Pvz.: {ex}" if blkt else f"Tekstynuose šių formų nėra. Pvz.: {ex}"))
+                else:
+                    L.append(f"- {title} formų: {spaced(len(ws))} ({usage}), pvz.: {ex}")
     risky = [(k[1], r) for k, d in D.items() if k[0] == "+" for r in d["risky"]]
     if risky:
+        rshow = sorted(risky, key=lambda x: -x[1][3])[:a.rows]
+        extend_weight(a, {r[2] for _, r in rshow}, totals)
         L += ["", "<details><summary>Formos, kurios gali paslėpti dažno žodžio klaidą</summary>", "",
-              "| Įrašas | Nauja forma | BLKT | Dažnas žodis | BLKT |", "|---|---|---|---|---|"]
-        for e, (w, n, nb, m, *_) in sorted(risky, key=lambda x: -x[1][3])[:a.rows]:
-            L.append(f"| `{e}` | {w} | {num(n)} | {nb} | {num(m)} |")
+              "| Įrašas | Nauja forma | Dažnis, ppm | Dažnesnis žodis | Dažnis, ppm |", "|---|---|---|---|---|"]
+        for e, (w, _, nb, *_) in rshow:
+            L.append(f"| `{e}` | {w} | {rel(round(wt(w, freq)))} | {nb} | {rel(round(wt(nb, freq)))} |")
+        if len(risky) > a.rows:
+            L += ["", f"Rodoma {a.rows} iš {len(risky)}; visos yra CSV faile."]
         L += ["", "</details>"]
     if D and types is not None:
         L += ["", "<details><summary>Kur vartojama ir dažniausios formos</summary>", "",
               "| Įrašas | Daugiausia | Būdingiausia | Dažniausios formos |", "|---|---|---|---|"]
-        for k, d in sorted(D.items(), key=lambda kv: (kv[0][0], -(kv[1]["blkt"] or 0)))[:a.rows]:
+        # ❌ ir ⚠️ įrašai eina pirmi, nes juos žmogus tikrina.
+        vk = {r[7]: order[r[0][0]] for r in rows if r[7][0] in "+-"}
+        for k, d in sorted(D.items(), key=lambda kv: (vk.get(kv[0], 2), kv[0][0], -(kv[1]["blkt"] or 0)))[:a.rows]:
             w1, w2 = d["where"] or ("", "")
             L.append(f"| {'+' if k[0] == '+' else '−'} `{k[1]}` | {w1} | {w2} | {', '.join(d['top'])} |")
+        if len(D) > a.rows:
+            L += ["", f"Rodoma {a.rows} iš {len(D)}."]
         L += ["", "</details>"]
-    L += ["", "<details><summary>Kaip botas siūlo</summary>", "",
-          "- Dažnis (ppm) skaičiuojamas bendrinei kalbai: BLKT be dokumentų (teisės ir kanceliarijos tekstų), visas pasikeitusias įrašo formas sudėjus.",
-          f"- Pridėti: ✅ DLKŽ žodis (šaknį priima DLKŽ6) be dažnio ribų, jei ≥ ¾ formų yra DLKŽ6, MATAS ar BLKT, o DLKŽ6 neturimos formos neslepia klaidų; ✅, kai ≥ {PPM_FREQUENT:g} ppm arba ≥ {PPM_USED:g} ppm keliuose šaltiniuose. ❌, kai < {PPM_RARE:g} ppm, kai < {PPM_USED:g} ppm viename šaltinyje, kai įrašas nieko nekeičia, kai slepiamų klaidų ar dingstančių esamų žodžių BLKT ne mažiau nei trečdalis naudos. ⚠️, kai žodis dažnas tik dokumentuose (srities žodynas) ar kitais ribiniais atvejais.",
-          "- VLKK neteiktinas žodis nėra atmetimo priežastis: ataskaita tik parodo VLKK žymą ir teiktiną formą, kurią galima įrašyti į REP.",
-          "- Pašalinti: ❌, kai šaknį priima DLKŽ6, formos vartojamos (BLKT ≥ 100), jas turi MATAS arba retą žodį priima Semantika. ✅, kai retas žodis slepia dažnų žodžių klaidas. Kitaip ⚠️: tikro žodžio dėl retumo nešaliname.",
-          "- Taisyti (šaknys skiriasi ≤ 2 raidėmis, o trumpos iki 4 raidžių ≤ 1): ✅, kai naujos formos BLKT dažnesnės už senas; kitaip ❌.",
-          "- Keisti žymas (šaknis ta pati): įrašui priskiriamos ir kitų įrašų formos, kurių galas yra jo forma (pvz., nebe|at|pažino → pažino). Jos vertinamos kaip bendras pokytis: ❌, kai kaina×3 ≥ naudai. Jei dingusios tikros formos BLKT nepasitaiko, o kaina < 10, vietoj ❌ ⚠️.",
-          "- Visi skaičiai skaičiuojami tik toms formoms, kurias įrašas prideda arba atima.",
-          "- Slepiama klaida: forma, kuri BLKT pasitaiko < 50 kartų ir kurios MATAS neturi, o per vieną raidės pakeitimą arba skirtingais diakritikais nuo jos yra žodis, kuris pasitaiko ≥ 1000 kartų ir ≥ 100 kartų dažniau.",
-          "- Bendras žodyno pokytis: vertinamos visos atsiradusios ir dingusios formos. Tikra forma: ją turi MATAS arba priima Semantika ar DLKŽ6. Nauda: naujų tikrų formų ir dingusių nepatvirtintų formų BLKT. Kaina: dingusių tikrų formų BLKT (kiekviena bent 1) ir naujų formų, kurios gali paslėpti klaidą, BLKT. ❌, kai kaina×3 ≥ naudai; kitaip ✅. Jei naudos ir kainos nėra, bet atsirado ≥ 100 nepatvirtintų formų, ⚠️. Kai įrašai nesikeičia, šis verdiktas yra pagrindinis siūlymas.",
+    L += ["", "<details><summary>Kriterijai</summary>", "",
+          ("**Tikra forma**: ją priima DLKŽ6; arba ji yra ≥ 2 nepriklausomuose tekstynuose; arba viename tekstyne ji ≥ 0,01 ppm, ≥ 2 kartus ir ≥ 2 tekstuose (DLKT ≥ 10 kartų). "
+          "Nepriklausomi tekstynai: BLKT be teisės ir kanceliarijos tekstų, knygos, KLASIUS, LKI; DLKT, MATAS ir Semantika kartu yra vienas (*DLKT*)."),
+          "",
+          (f"**Dažnis**: bendrinės kalbos ppm (BLKT be teisės ir kanceliarijos tekstų ir knygos). Dažnas ≥ {fppm(PPM_FREQUENT)}, vartojamas ≥ {fppm(PPM_USED)}, labai retas < {fppm(PPM_RARE)}. "
+          f"**Keli šaltiniai**: ≥ 2 nepriklausomi tekstynai (dideliuose ≥ {SOURCE_MIN} kartų, mažuose ≥ {SMALL_MIN}, Semantika ≥ ¼ formų)."),
+          "",
+          "**Pridėti**",
+          "",
+          "1. ❌ nieko nekeičia (formas jau priima kiti įrašai); ❌ dingsta kitų įrašų tikros formos, kai jų kaina × 3 ≥ naudai.",
+          "2. ✅ DLKŽ žodis, kai ≥ ¾ jo formų tikros; ⚠️, kai jo netikros formos slepia klaidas.",
+          "3. ❌ slepia klaidą: slepiamų formų kaina × 3 ≥ naudai (⚠️, kai žodis žinomas).",
+          "4. ⚠️ trumpalaikis: žodis yra ≥ 20 BLKT tekstų, o daugiau nei pusė metinių dažnių (tekstų su žodžiu ppm pagal metus) sumos tenka vieniems iš paskutinių dvejų metų.",
+          f"5. ✅ dažnas; ⚠️ srities žodis, kai daugiau pavartojimų teisės ir kanceliarijos tekstuose nei kitur; ✅ vartojamas ≥ 2 šaltiniuose; ✅ dažnėja, kai naujausių {RECENT} metų dažnis atitinka tas ribas.",
+          "6. ❌ labai retas arba retas viename šaltinyje; kitaip ⚠️.",
+          "",
+          "**Pašalinti**",
+          "",
+          "1. ❌ DLKŽ6 turi šaknį arba ≥ ¼ dingstančių formų (mažiau ⚠️).",
+          "2. ❌ vartojamas: formos ≥ 2 nepriklausomuose tekstynuose.",
+          "3. ⚠️ tikros formos, bet vienas šaltinis.",
+          "4. ✅ netikras ir slepia dažnų žodžių klaidas, net jei jį priima Semantika.",
+          "5. ⚠️ kitaip (taip pat, kai jį priima tik Semantika).",
+          "",
+          "**Taisyti** (šaknys skiriasi ≤ 2 raidėmis): ✅, kai naujos formos dažnesnės už senas; kitaip ❌. Sugadinta eilutė (be /): ✅, jei naujas įrašas neslepia klaidų.",
+          "",
+          (f"**Bendras pokytis** (ir žymų keitimas): nauda – naujų tikrų ir dingusių netikrų formų dažnis, o dingusi klaidą slėpusi forma – bent vienas pavartojimas; kaina – dingusių tikrų ir klaidas slepiančių formų dažnis (ppm vidurkis BLKT, DLKT ir knygose). "
+          f"❌, kai kaina × 3 ≥ naudai (⚠️ maži skaičiai, kai tikrų formų su BLKT dažniu nedingsta, o kaina < {rel(10)} ppm); ⚠️, kai ≥ 100 naujų netikrų formų, o nauda < 0,025 ppm, arba žodynas auga > {SIZE_LIMIT_PCT} %; kitaip ✅."),
+          "",
+          "VLKK neteiktinumas nėra atmetimo priežastis. Sprendžia žmogus.",
+          "",
+          f"Šaltiniai: {', '.join(src)}.",
           "", "</details>"]
     if table and shown < len(table):
         Lf = L[:head_len] + table + L[head_len + shown:note_at] + L[note_at + 2:]
@@ -1548,16 +2422,20 @@ def main():
     f.add_argument("--baze", dest="base", default="", help="bazinė versija; klaida tik dėl naujų problemų")
     c = s.add_parser("pakeitimai", help="parašo pakeistų įrašų ataskaitą PR komentarui")
     c.add_argument("--baze", dest="base", required=True)
-    c.add_argument("--blkt", help="BLKT dažnių failas (žodis TAB skaičius, gali būti .gz)")
+    c.add_argument("--blkt", help="BLKT dažnių failas (žodis TAB skaičius, gali būti .gz) arba ci-formos.parquet")
     c.add_argument("--matas", help="MATAS CoNLL-U .zip arba formų sąrašas (forma TAB dažnis, gali būti .gz)")
     c.add_argument("--semantika", help="Hunspell žodyno kelias be plėtinio, pvz. .../lt_LT")
     c.add_argument("--dml6", help="DLKŽ6 Hunspell žodyno kelias be plėtinio, pvz. .../lt_LT_DML6")
+    c.add_argument("--knygos", help="knygų formų lentelė ci-knygos.parquet su ci-knygos.meta.json (rinkinys andriusval/lithuanian-corpora-ci-forms)")
+    c.add_argument("--kiti", dest="kiti_path", help="kitų tekstynų formų lentelė ci-kiti.parquet (rinkinys andriusval/lithuanian-corpora-ci-forms)")
+    c.add_argument("--dlkz", help="DLKŽ6 ir Jungtinio tekstyno formų lentelė dlkz-formos.tsv.gz (rinkinys andriusval/dml6-hunspell)")
     c.add_argument("--vlkk", help="VLKK neteiktinų žodžių lentelė neteiktini.tsv.gz (rinkinys andriusval/vlkk-language-errors)")
     c.add_argument("--pr-url", dest="pr_url", help="PR adresas, kad įrašai būtų nuorodos į jų eilutes")
     c.add_argument("--head", help="PR šakos versija, kad nuorodų eilutės sutaptų su „Files changed“")
     c.add_argument("--run-url", dest="run_url", help="CI darbo adresas, kur yra visa ataskaita ir CSV")
     c.add_argument("--pilna", help="kur įrašyti visą ataskaitą (darbo santraukai)")
     c.add_argument("--csv", help="kur įrašyti visų įrašų CSV")
+    c.add_argument("--patikros-podelis", dest="patikros_podelis", help="katalogas Semantikos ir DLKŽ6 atsakymams formoms (CI laiko jį actions/cache)")
     c.add_argument("--podelis", help="katalogas, kuriame vietiniai paleidimai laiko žodynų formas (CI jo nenaudoja)")
     c.add_argument("--sakniu-csv", dest="sakniu_csv", help="kur įrašyti pasikeitusias formas, sugrupuotas pagal šaknį su žymomis")
     c.add_argument("--risk-seconds", dest="risk_seconds", type=int, default=RISK_SECONDS)

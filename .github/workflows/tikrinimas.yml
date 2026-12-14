@@ -17,11 +17,15 @@ jobs:
   failai:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Įrankiai
         run: sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Mūsų skriptai tikrinami ta pačia ruff versija ir ruff.toml taisyklėmis, kaip ir vietoje.
+      - name: Ruff
+        run: uvx ruff@0.17.7 check .
       - name: Failų patikra
         env:
           BAZE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -33,7 +37,7 @@ jobs:
     needs: failai
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -54,9 +58,19 @@ jobs:
           else
             echo "keitesi=1" >> "$GITHUB_OUTPUT"
           fi
+      # uv įdiegia pyarrow greičiau nei pip ir laiko paketą podėlyje tarp paleidimų.
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.zodynas.outputs.keitesi
+        with:
+          enable-cache: true
+          cache-dependency-glob: .github/workflows/tikrinimas.yml
       - name: Įrankiai
         if: steps.zodynas.outputs.keitesi
-        run: sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y hunspell hunspell-tools
+          # ci-formos lentelė yra Parquet formato, todėl ataskaitai reikia pyarrow.
+          uv venv -q "$RUNNER_TEMP/venv" && uv pip install -q --python "$RUNNER_TEMP/venv/bin/python" pyarrow
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Duomenys
         if: steps.zodynas.outputs.keitesi
         run: |
@@ -67,18 +81,31 @@ jobs:
             curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$1" "$2" && echo "$3  $1" | sha256sum -c && return
             echo "::warning::Nepavyko gauti $1"; rm -f "$1"
           }
-          # MATAS v3: originalus CLARIN-LT failas iš viešos kopijos Hugging Face, prisegta versija.
-          get MATAS3.conllu.zip https://huggingface.co/datasets/andriusval/matas-v3/resolve/fe997c971bc667d5deb2e6e4eeab613960e64b37/original/MATAS3.conllu.zip 2fb910266fd6320c6f6ba615bf44c3dd9efd014f20b9bbc75ea202028479ee03
-          # BLKT dažniai su teksto tipais: viešas Hugging Face rinkinys, prisegta versija.
-          get blkt-freq.tsv.gz https://huggingface.co/datasets/andriusval/blkt-word-frequencies/resolve/9501b2350147cb8565e11d460842da9ace7beda1/data/blkt-freq.tsv.gz e5ac6c79426344a96a0a715b6c713320d6934def7a485359fa76be9c8926d4aa
+          # MATAS v3 formų lentelė (2,5 MB vietoj 196 MB CoNLL-U archyvo): viešas Hugging Face rinkinys, prisegta versija.
+          get matas-formos.tsv.gz https://huggingface.co/datasets/andriusval/matas-v3/resolve/e97320428759f326556d453e3f757b50b0b8c988/derived/formos.tsv.gz e289b5f7c69352ab89c3913addffd4a0ff2cf4a011e3ebcc0087203908eadee3
+          # BLKT formos su šaltinių grupėmis ir metais: viešas Hugging Face rinkinys, prisegta versija.
+          get ci-formos.parquet https://huggingface.co/datasets/andriusval/blkt-word-frequencies/resolve/18dc052bd8b447cfd80ab3a42d58f6fdac87d0ef/derived/ci-formos.parquet ac415a371a679a3175ba1447c203b2637d6be2e7fb03b171c408a0f2367f4838
           S=https://raw.githubusercontent.com/UnicodeMan/hunspell-lt/c562272015f06e2f40c1bf94df64ec411f418e11
           get lt_LT.aff $S/lt_LT.aff 49f0aa5e61ace7dbf5005b6e2011d856367992b21a8daec31600fa306d30e28a
           get lt_LT.dic $S/lt_LT.dic 56207fe345f813621a522675b707e63263482824b133a68dd6db45a2b62c61c2
           # DLKŽ6 Hunspell žodynas: nepakeistas CLARIN-LT failas iš viešos kopijos Hugging Face, prisegta versija.
           get DML6_vs_JCL.zip https://huggingface.co/datasets/andriusval/dml6-hunspell/resolve/1ba5e8f0136be6af6e561002ca342fa0428e7587/original/DML6_vs_JCL.zip c31d642a98a8ab49aebed31994615a0ca9fe881d183c9890d3e613cd0708f8fe
           if [ -f DML6_vs_JCL.zip ]; then unzip -oq DML6_vs_JCL.zip 'DML6_vs_JCL/lt_LT_DML6.*'; fi
+          # DLKŽ6 formų lentelė papildo DML6 Hunspell, kuris kai kurių DLKŽ veiksmažodžių asmenuojamų formų nepriima.
+          # Kitų tekstynų formos (DLKT, MATAS, KLASIUS, LKI publicistika) rodomos stulpelyje „Kiti tekstynai“.
+          get ci-kiti.parquet https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms/resolve/c408855a86e27e8f8830210ad1057a0659f6d0f7/data/ci-kiti.parquet 6f04ddd819443a8fd1152968ee2cc81a13ef76a18ed23e02bcfe690ec4450064
+          get ci-knygos.parquet https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms/resolve/dcf9a07fb5ad9057e8807dfc06f0f94b9d64a916/data/ci-knygos.parquet ae77988118e2e65fcde87b7fb290d4e09085e8e08adb8da0aab40936c157d761
+          get ci-knygos.meta.json https://huggingface.co/datasets/andriusval/lithuanian-corpora-ci-forms/resolve/dcf9a07fb5ad9057e8807dfc06f0f94b9d64a916/data/ci-knygos.meta.json a5fc601d75b4b02f75689aa6a6f8ab2a2831c33420e6c65c9dfb6944cb3a2cb6
+          get dlkz-formos.tsv.gz https://huggingface.co/datasets/andriusval/dml6-hunspell/resolve/5b0d70fdd837673a8f5d29f8676290296a0fab3d/derived/dlkz-formos.tsv.gz 599623f9ad4d81141ca12f47550ad10e2295220108dde8a9f0d5dd0eb048709e
           # VLKK neteiktinų žodžių sąrašas: tik žyma ir REP pasiūlymas, ne atmetimo priežastis.
           get neteiktini.tsv.gz https://huggingface.co/datasets/andriusval/vlkk-language-errors/resolve/eb0bc6024413fbeea853aaaff5911f5abe7e870c/derived/neteiktini.tsv.gz ea221eee43b4ec2f45e78e22e48dd1e33d1a3c7d0f3fa526c2ca3357b2e39ed8
+      # Semantikos ir DLKŽ6 atsakymai formoms nesikeičia, todėl perbazuoto PR ataskaita juos ima iš podėlio, o ne tikrina iš naujo.
+      - uses: actions/cache@v6.1.0
+        if: steps.zodynas.outputs.keitesi
+        with:
+          path: ${{ runner.temp }}/patikra
+          key: hunspell-patikra-${{ github.run_id }}
+          restore-keys: hunspell-patikra-
       - name: Ataskaita
         if: steps.zodynas.outputs.keitesi
         env:
@@ -89,11 +116,11 @@ jobs:
         run: |
           mkdir -p saknys
           if ! python3 tools/ci/tikrinimas.py pakeitimai --baze "$BAZE" \
-              --matas duomenys/MATAS3.conllu.zip --semantika duomenys/lt_LT \
-              --dml6 duomenys/DML6_vs_JCL/lt_LT_DML6 --vlkk duomenys/neteiktini.tsv.gz \
-              --pr-url "$PR_URL" --head "$HEAD_SHA" --run-url "$RUN_URL" \
+              --matas duomenys/matas-formos.tsv.gz --semantika duomenys/lt_LT \
+              --dml6 duomenys/DML6_vs_JCL/lt_LT_DML6 --vlkk duomenys/neteiktini.tsv.gz --dlkz duomenys/dlkz-formos.tsv.gz --kiti duomenys/ci-kiti.parquet --knygos duomenys/ci-knygos.parquet \
+              --pr-url "$PR_URL" --head "$HEAD_SHA" --run-url "$RUN_URL" --patikros-podelis "$RUNNER_TEMP/patikra" \
               --pilna ataskaita/pilna.md --csv ataskaita/ataskaita.csv --sakniu-csv saknys/saknys.csv \
-              --blkt duomenys/blkt-freq.tsv.gz > ataskaita/ataskaita.md.tmp; then
+              --blkt duomenys/ci-formos.parquet > ataskaita/ataskaita.md.tmp; then
             rm -f ataskaita/ataskaita.md.tmp
             echo "Ataskaitos sukurti nepavyko, žr. CI darbą." > ataskaita/pasenusi.md
             exit 1
@@ -103,7 +130,7 @@ jobs:
       - name: Šaknų CSV
         id: saknys
         if: steps.zodynas.outputs.keitesi && hashFiles('saknys/saknys.csv') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: saknys
           path: saknys/saknys.csv
@@ -128,7 +155,7 @@ jobs:
       # PR iš fork'o token'as negali rašyti komentarų, todėl komentarą parašo workflow ataskaitos-komentaras.yml.
       - name: Ataskaitos failai
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ataskaita
           path: ataskaita/

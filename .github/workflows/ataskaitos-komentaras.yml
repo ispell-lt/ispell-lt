@@ -23,7 +23,7 @@ jobs:
       - name: Ataskaita
         # Artefakto nėra tik tada, kai Tikrinimas nutrūko anksčiau; tada komentaro neliečiame.
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ataskaita
           path: ataskaita
