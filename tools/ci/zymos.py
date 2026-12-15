@@ -571,12 +571,17 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
         for c, why in list(cs.items()):
             v = (adjust_verb(c, ok) or adjust_adj(c, ok, ann)) if why != ["PR"] else None
             if v:
-                del cs[c]
+                rest = [x for x in why if x != "PR"]
+                # Tikrinamas įrašas lieka savo pavidalu, nes kitaip jo nebūtų su kuo lyginti; pataisytas variantas gauna analogų balsus.
+                if "PR" in why:
+                    cs[c] = ["PR"]
+                else:
+                    del cs[c]
                 own = next((x for x in cs if key(x) == key(v)), None)
                 if own is None:
-                    cs[v] = [x + "±šaltinis" for x in why]
+                    cs[v] = [x + "±šaltinis" for x in rest]
                 else:
-                    cs[own] = cs[own] + why
+                    cs[own] = cs[own] + rest
     allc = {c for cs in cands.values() for c in cs}
     forms = expand(allc, aff)
     words = set().union(*forms.values()) if forms else set()
