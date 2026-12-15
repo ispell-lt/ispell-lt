@@ -638,7 +638,11 @@ def main():
     p.add_argument("--lemos-saltinis", dest="lemu_failai", action="append", default=[], help="lemų sąrašas: TSV su stulpeliu lema (.tsv, .gz) arba parquet su stulpeliu lema; galima kartoti")
     p.add_argument("--tikslumas", type=int, default=0, help="patikrinti N mūsų lemų, tarsi jų nebūtų žodyne")
     p.add_argument("--alternatyvos", type=int, default=3)
+    p.add_argument("--be-tekstynu", action="store_true", help="vertinti tik pagal analogus, be tekstynų formų")
     a = p.parse_args()
+    # Be tekstynų balai remiasi vien analogais, todėl tokį paleidimą leidžiame tik aiškiai paprašius.
+    if not a.tekstynas and not a.be_tekstynu:
+        p.error("nenurodytas nė vienas --tekstynas; be tekstynų siūlymai remiasi tik analogais (jei to ir reikia, pridėkite --be-tekstynu)")
     src = Sources({"dml": a.dml6, "sem": a.semantika})
     if a.tikslumas:
         return accuracy(src, a)
