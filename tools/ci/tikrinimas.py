@@ -2660,7 +2660,7 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
             # Naujas įrašas tik atima formas, todėl skiltys rodo dingusias formas kaip pašalinimo eilutėje.
             rows.append((verdict_pair(old, nw), f"{box('-', r)} → {box('+', x)}", old, None, hidden(old, nw), signals("-", old), x, ("~", r)))
             continue
-        rows.append((verdict_pair(old, nw, "/" not in r and "/" in x), f"{box('-', r)} → {box('+', x)}", nw, old, hidden(old, nw), signals("~", nw, old), x, ("~", r)))
+        rows.append((verdict_pair(old, nw, "/" not in r and r == x.replace("/", "", 1)), f"{box('-', r)} → {box('+', x)}", nw, old, hidden(old, nw), signals("~", nw, old), x, ("~", r)))
     for k, dk in D.items():
         if k in paired:
             continue
