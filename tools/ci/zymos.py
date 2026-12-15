@@ -295,8 +295,12 @@ def found(seen, w):
 
 
 def load_one(p, wanted):
+    return list(load_named(p, wanted).values())
+
+
+def load_named(p, wanted):
     if not p or not os.path.exists(p):
-        return []
+        return {}
     # Tą pačią lentelę parquet formatu pyarrow perskaito daug greičiau nei TSV eilutėmis.
     if p.endswith(".tsv.gz") and os.path.exists(p[: -len(".tsv.gz")] + ".parquet"):
         p = p[: -len(".tsv.gz")] + ".parquet"
@@ -319,8 +323,8 @@ def load_one(p, wanted):
             b = b.filter(m)
             corp = b["tekstynas"].to_pylist() if "tekstynas" in cols else [p] * b.num_rows
             for w, k, c in zip(b["forma_maz"].to_pylist(), b[n].to_pylist(), corp, strict=True):
-                by[c][w] += int(k or 0)
-        return list(by.values())
+                by[os.path.basename(c)][w] += int(k or 0)
+        return dict(by)
     seen = collections.Counter()
     op = gzip.open if p.endswith(".gz") else open
     with op(p, "rt", encoding="utf-8", errors="replace") as f:
@@ -336,7 +340,7 @@ def load_one(p, wanted):
             n = cells[1] if len(cells) > 1 else ""
             if w in wanted and n.isdigit():
                 seen[w] += int(n)
-    return [seen]
+    return {os.path.basename(p): seen}
 
 
 def load_lemmas(paths, wanted):
@@ -622,15 +626,84 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
             empty = len(fs) - att - src_ok
             toggled = all(x.endswith("±N") for x in why)
             cost = ADJ_TOGGLE_COST if adj else TOGGLE_COST
-            rows.append((round(att, 2) + DML_WEIGHT * norm - EMPTY_COST * empty + VOTE * len(why) - cost * toggled, att, norm, empty, c, why))
+            rows.append((round(att, 2) + DML_WEIGHT * norm - EMPTY_COST * empty + VOTE * len(why) - cost * toggled, att, norm, empty, c, why,
+                         frozenset(w for w in fs if ws[w])))
         rows.sort(key=lambda r: (-r[0], r[3], r[4]))
         out[lem] = rows
     return out
 
 
+# Prieš p, b ir d, t priešdėlis ap-, at- gauna jungiamąjį i, bet žymė lieka ta pati.
+PFX_FORMS = sorted([(x, f) for f, x in VERB_PFX.items()] + [("api", "a"), ("ati", "b")], key=lambda x: -len(x[0]))
+
+
+def verb_family(src, base):
+    for g in src.groups.values():
+        es = [e for e in g.get(base, ()) if set(e.partition("/")[2]) & set("TEPY")]
+        if es:
+            return sorted(es)
+    return sorted(e for e in src.entries if e.partition("/")[0] == base and "T" in e.partition("/")[2])
+
+
+def base_verb(src, lemma):
+    # Priešdėlinis ar sangrąžinis veiksmažodis, kurio pagrindas jau yra žodyne, gaunamas žyme, o ne nauju įrašu.
+    if not lemma.endswith(("ti", "tis")):
+        return []
+    tries = [(lemma[:-1], None)] if lemma.endswith("tis") else []
+    for x, f in PFX_FORMS:
+        if lemma.startswith(x) and len(lemma) > len(x) + 3:
+            tries.append((lemma[len(x):], f))
+    for base, f in tries:
+        fam = verb_family(src, base)
+        if not fam:
+            continue
+        out = []
+        for e in fam:
+            h, _, fl = e.partition("/")
+            add_ = f or ("O" if set(fl) & set("PY") else "R")
+            if add_ not in fl:
+                out.append((e, h + "/" + fl + add_))
+        if out:
+            return out
+    return []
+
+
+def removes_flags(best, mine):
+    # Siūlymas tik nuima žymes, kai jo antraštės tos pačios, o žymės yra esamų poaibis.
+    own = {e.partition("/")[0]: set(e.partition("/")[2]) for e in mine}
+    if key(best) == key(mine) or {e.partition("/")[0] for e in best} != set(own):
+        return False
+    return all(set(e.partition("/")[2]) <= own[e.partition("/")[0]] for e in best)
+
+
+def form_diff(src, a_entries, b_entries, aff, corpora):
+    # Dviejų variantų skirtumo formos su kiekiais kiekviename tekstyne parodo, kuo remiasi siūlymas.
+    fa, fb = (expand([tuple(sorted(x))], aff)[tuple(sorted(x))] for x in (a_entries, b_entries))
+    diff = sorted((fa - fb) | (fb - fa))
+    words = {w.lower() for w in diff}
+    named = {}
+    for p in corpora:
+        named.update(load_named(p, words) or {os.path.basename(p): collections.Counter()})
+    ok = {k: accepted(src.prefixes[k], diff) if k in src.prefixes and diff else set() for k in ("dml", "sem")}
+    names = sorted(named)
+    print("forma\tvariantas\t" + "\t".join(names) + "\tdlkz6\tsemantika")
+    # Formos, kurių neturi nei tekstynai, nei žodynai, nieko neįrodo, todėl jas tik suskaičiuojame.
+    empty = collections.Counter()
+    for w in diff:
+        side = "A" if w in fa else "B"
+        cells = [named[n].get(w.lower(), 0) for n in names]
+        flags = (int(w in ok["dml"]), int(w in ok["sem"]))
+        if not any(cells) and not any(flags):
+            empty[side] += 1
+            continue
+        print(f"{w}\t{side}\t" + "\t".join(map(str, cells)) + f"\t{flags[0]}\t{flags[1]}")
+    print(f"# tik A: {len(fa - fb)} formų, tik B: {len(fb - fa)} formų; niekur nerastų: A {empty['A']}, B {empty['B']}", file=sys.stderr)
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description="Siūlo ispell-lt įrašus ir žymes naujoms lemoms pagal DLKŽ6 ir Semantikos analogus bei tekstynų formas.")
-    p.add_argument("lemos", help="failas su lemomis po vieną eilutėje (pirmas stulpelis) arba - (stdin)")
+    p.add_argument("lemos", nargs="?", help="failas su lemomis po vieną eilutėje (pirmas stulpelis) arba - (stdin)")
     p.add_argument("--aff", default=os.path.join(ROOT, "build", "myspell", "lt_LT.aff"), help="mūsų myspell .aff (make myspell)")
     p.add_argument("--dml6", help="DLKŽ6 Hunspell žodyno kelias be plėtinio")
     p.add_argument("--semantika", help="Semantikos Hunspell žodyno kelias be plėtinio")
@@ -639,11 +712,16 @@ def main():
     p.add_argument("--tikslumas", type=int, default=0, help="patikrinti N mūsų lemų, tarsi jų nebūtų žodyne")
     p.add_argument("--alternatyvos", type=int, default=3)
     p.add_argument("--be-tekstynu", action="store_true", help="vertinti tik pagal analogus, be tekstynų formų")
+    p.add_argument("--skirtumas", nargs=2, metavar=("A", "B"), help="dviejų įrašų rinkinių (tarpais atskirtų) skirtumo formos su kiekiais tekstynuose")
     a = p.parse_args()
+    if not a.lemos and not a.skirtumas and not a.tikslumas:
+        p.error("nurodykite lemų failą, --skirtumas arba --tikslumas")
     # Be tekstynų balai remiasi vien analogais, todėl tokį paleidimą leidžiame tik aiškiai paprašius.
     if not a.tekstynas and not a.be_tekstynu:
         p.error("nenurodytas nė vienas --tekstynas; be tekstynų siūlymai remiasi tik analogais (jei to ir reikia, pridėkite --be-tekstynu)")
     src = Sources({"dml": a.dml6, "sem": a.semantika})
+    if a.skirtumas:
+        return form_diff(src, a.skirtumas[0].split(), a.skirtumas[1].split(), a.aff, a.tekstynas)
     if a.tikslumas:
         return accuracy(src, a)
     if a.lemos == "-":
@@ -653,15 +731,18 @@ def main():
             text = f.read()
     lemmas = [line.split("\t")[0].strip() for line in text.splitlines() if line.strip() and not line.startswith("lema\t")]
     res = score_all(src, lemmas, a.aff, a.tekstynas, lemma_files=a.lemu_failai)
-    print("lema\tsiulymas\ttaskai\trasta\tdlkz6\ttuscios\tanalogai\talternatyvos")
+    print("lema\tsiulymas\ttaskai\trasta\tdlkz6\ttuscios\tanalogai\talternatyvos\tskirtumas\tbazinis")
     for lem in lemmas:
         rows = res.get(lem) or []
+        base = "; ".join(f"{o} → {n}" for o, n in base_verb(src, lem))
         if not rows:
-            print(f"{lem}\t\t\t\t\t\t\t")
+            print(f"{lem}\t\t\t\t\t\t\t\t\t{base}")
             continue
-        s, att, norm, empty, c, why = rows[0]
+        s, att, norm, empty, c, why, seen_ = rows[0]
         alt = " | ".join(f"{' '.join(r[4])} ({r[0]:.1f})" for r in rows[1: 1 + a.alternatyvos])
-        print(f"{lem}\t{' '.join(c)}\t{s:.1f}\t{att}\t{norm}\t{empty}\t{','.join(why[:3])}\t{alt}")
+        # Rastų formų skirtumas su antru variantu rodo, ar pranašumas remiasi tekstynais, ar tik analogais.
+        diff = f"+{len(seen_ - rows[1][6])} −{len(rows[1][6] - seen_)}" if len(rows) > 1 else ""
+        print(f"{lem}\t{' '.join(c)}\t{s:.1f}\t{att}\t{norm}\t{empty}\t{','.join(why[:3])}\t{alt}\t{diff}\t{base}")
     return 0
 
 

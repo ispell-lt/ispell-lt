@@ -596,6 +596,8 @@ def zymos_run(a, add, big):
     lm = zymos.lemmas_of(src, [stem_of(e) for e in add])
     for e in add:
         groups[lm[stem_of(e)]].append(e)
+    # Veiksmažodžio šeima (bendratis, esamasis ir būtasis laikas) pridedama visa, todėl vieno jos įrašo atmetimas liečia ir kitus.
+    a.zymos_fam = {e: lem for lem, es in groups.items() if len(es) > 1 for e in es if set(e.partition("/")[2]) & set("TEPY")}
     # PR gali papildyti esamą šeimą (pvz., tik būtojo laiko įrašu), todėl lyginame visą lemos grupę PR šakoje.
     # Šaltiniai šeimą sugrupuoja skirtingai (DLKŽ6 kai kurių asmenuojamų formų neturi), todėl jų grupes jungiame.
     have = collections.defaultdict(set)
@@ -631,7 +633,9 @@ def zymos_better(a, entry):
     best, mine, wrong = z
     import zymos
     if zymos.key(best[4]) != zymos.key(mine[4]) and (wrong or best[0] - mine[0] >= 2.0):
-        return " ".join(best[4])
+        # Nerastos formos kainuoja taškų, todėl žymės nuėmimą įrankis siūlo per lengvai; jį turi patvirtinti ataskaita su pakeistu įrašu.
+        note = " (žymės nuėmimą patikrinkite ataskaita su pakeistu įrašu)" if zymos.removes_flags(best[4], mine[4]) else ""
+        return " ".join(best[4]) + note
     return None
 
 
@@ -1362,6 +1366,7 @@ REASONS = {
     "nekenkia": "šaknis ta pati, keičiasi tik žymos; vartojamos formos nesikeičia.",
     "daug nepatvirtintų formų": "atsirado ≥ 100 nepatvirtintų formų, o nauda < 0,025 ppm, todėl pagerėjimo įrodymų per mažai.",
     "maži skaičiai": "dingusios tikros formos tekstynuose nepasitaiko, o kaina < 0,0025 ppm (mažiau nei 10 formų po vieną pavartojimą), todėl skaičiai per maži sprendimui.",
+    "šeimos įrašas atmestas": "atmestas kitas tos pačios veiksmažodžio šeimos įrašas, todėl be jo paradigma liktų nepilna; pridėkite visą šeimą arba nė vieno jos įrašo.",
     "siūloma kita žyma": "DLKŽ6 ar Semantikos analogų įrašai su kita žyme apima daugiau tekstyne rastų formų arba kuria mažiau tuščių formų; patikrinkite siūlymą.",
 }
 
@@ -1511,7 +1516,7 @@ SHORT = {
     "slepia klaidas": "slepia", "retas, bet žinomas žodis": "tik Semantika", "retas, klaidų neslepia": "retas, neslepia",
     "niekas nesikeičia": "tvarkymas", "sugadinta eilutė pataisyta": "pataisyta eilutė", "taisymas teisingas": "taisymas",
     "taisymas klaidingas": "blogas taisymas", "gerina": "gerina", "blogina": "blogina", "nekenkia": "nekenkia",
-    "maži skaičiai": "maži skaičiai", "daug nepatvirtintų formų": "daug netikrų", "siūloma kita žyma": "kita žyma",
+    "maži skaičiai": "maži skaičiai", "daug nepatvirtintų formų": "daug netikrų", "siūloma kita žyma": "kita žyma", "šeimos įrašas atmestas": "šeima atmesta",
 }
 def src_lines(root, rev=None):
     # Šaltinio įrašų eilutės pagal šaknį, kad ataskaita galėtų rodyti nuorodą į įrašą faile.
@@ -2258,10 +2263,17 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
             v = verdict_add(dk)
             alt = zymos_better(a, k[1])
             if alt and v[0] == "✅":
-                v = ("⚠️", "patikrinti", "siūloma kita žyma", f"`{alt}`")
+                txt, _, note = alt.partition(" (")
+                v = ("⚠️", "patikrinti", "siūloma kita žyma", f"`{txt}`" + (f" ({note}" if note else ""))
             rows.append((v, link('+', k[1]), dk, None, hidden(None, dk), signals("+", dk), k[1], ("+", k[1])))
         else:
             rows.append((verdict_rem(dk), link('-', k[1]), dk, None, hidden(dk, None), signals("-", dk), k[1], ("-", k[1])))
+    fam = getattr(a, "zymos_fam", None) or {}
+    # Dublis nieko nekeičia, todėl jo atmetimas šeimos nesuardo; kitas atmestas įrašas palieka nepilną paradigmą.
+    dropped = {fam[x[6]] for x in rows if x[7][0] == "+" and x[0][0] == "❌" and x[0][2] != "nieko nekeičia" and x[6] in fam}
+    for i, x in enumerate(rows):
+        if x[7][0] == "+" and x[0][0] != "❌" and fam.get(x[6]) in dropped:
+            rows[i] = (("⚠️", "patikrinti", "šeimos įrašas atmestas", f"`{fam[x[6]]}`"),) + x[1:]
     order = {"❌": 0, "⚠️": 1, "✅": 2}
     # Rizikingiausi įrašai eina pirmi, nes netilpusi lentelės dalis komentare nerodoma.
     rows.sort(key=lambda x: (order[x[0][0]], -risk_ratio(x[2]), -(x[2]["blkt"] or 0)))
