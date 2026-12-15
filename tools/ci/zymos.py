@@ -278,6 +278,7 @@ def expand(cands, aff):
 
 
 def load_corpora(paths, wanted):
+    # Taisyklė: balai remiasi visais tekstynais (BLKT, knygos, DLKT, MATAS, LKI, KLASIUS, DLKŽ formos), todėl run.sh perduoda kiekvieną lentelę.
     per = []
     for p in paths:
         per.extend(load_one(p, wanted))

@@ -449,6 +449,7 @@ TYPE_NAMES = {"zin": "žiniasklaida", "dok": "dokumentai", "neg": "negrožinė",
 # Teisės ir kanceliarijos tekstai turi savo žodyną, todėl bazinio žodyno dažnis skaičiuojamas be jų (docs/kriterijai-issue.md).
 GENERAL = [i for i, t in enumerate(TYPES) if t != "dok"]
 DOK = TYPES.index("dok")
+# Taisyklė: kiekvienas tekstynu paremtas sprendimas skaito visus tekstynus (BLKT, knygas, DLKT, MATAS, LKI, KLASIUS), ne vien BLKT.
 # Dažnumo ribos pavartojimais milijonui bendrinės kalbos žodžių, kaip kriterijuose.
 PPM_FREQUENT, PPM_USED, PPM_RARE = 1.0, 0.1, 0.01
 # Tekstų rūšis laikoma šaltiniu, kai įrašo formos joje pasitaiko bent tiek kartų.
@@ -829,7 +830,7 @@ def strip_index(freq):
     if id(freq) not in _STRIP_IDX:
         idx = collections.defaultdict(list)
         for c, n in freq.items():
-            if n >= 1000 and c.translate(STRIP) != c:
+            if n >= HIDE_MIN and c.translate(STRIP) != c:
                 idx[c.translate(STRIP)].append(c)
         _STRIP_IDX.clear()
         _STRIP_IDX[id(freq)] = idx
@@ -888,55 +889,128 @@ def load_vlkk(path):
     return out
 
 
+# Žodis, kurio rašybos klaidą gali paslėpti kita forma, turi pasitaikyti bent tiek kartų visuose tekstynuose kartu.
+HIDE_MIN = 200
+HIDE_TOP = [None]
+
+
+# MATAS yra DLKT dalis, todėl jo pavartojimų prie DLKT nepridedame, kad tas pats tekstas nebūtų skaičiuojamas du kartus.
+SUM_SKIP = {"matas-v3", "MATAS"}
+
+
+def hide_top(freq, knygos, kiti):
+    # Vien BLKT praleidžia knygose ir DLKT dažnus žodžius (karininkė), todėl kaimyno dažnis yra visų tekstynų suma.
+    if HIDE_TOP[0] is not None:
+        return HIDE_TOP[0]
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    sums = []
+    # Knygas imame kaip load_knygos: tik su meta failu ir tik leidyklų tekstus, nes OCR klaidos nėra tikri žodžiai.
+    books = knygos if knygos and os.path.exists(os.path.splitext(knygos)[0] + ".meta.json") else None
+    for path, n in ((books, "leidykla_kiekis"), (kiti, "kiekis")):
+        if not path or not os.path.exists(path):
+            continue
+        names = pq.ParquetFile(path).schema_arrow.names
+        if n not in names:
+            continue
+        t = pq.read_table(path, columns=["forma_maz", n] + (["tekstynas"] if "tekstynas" in names else []))
+        if "tekstynas" in names:
+            t = t.filter(pc.invert(pc.is_in(t.column("tekstynas"), value_set=pa_array(sorted(SUM_SKIP)))))
+        t = pa.table({"forma_maz": t.column("forma_maz"), "kiekis": pc.cast(t.column(n), pa.float64())})
+        sums.append(t.group_by("forma_maz").aggregate([("kiekis", "sum")]))
+    # Trys šaltiniai: žodis su suma ≥ HIDE_MIN bent viename turi ≥ trečdalį, todėl į Python imame tik tokius kandidatus.
+    part = HIDE_MIN // (1 + len(sums)) or 1
+    cand = {w for w, n in freq.items() if n >= part}
+    for g in sums:
+        cand.update(g.filter(pc.greater_equal(g.column("kiekis_sum"), part)).column("forma_maz").to_pylist())
+    top = {}
+    want = pa_array(sorted(cand))
+    extra = collections.Counter()
+    for g in sums:
+        g = g.filter(pc.is_in(g.column("forma_maz"), value_set=want))
+        for w, n in zip(g.column("forma_maz").to_pylist(), g.column("kiekis_sum").to_pylist(), strict=True):
+            extra[w] += int(n or 0)
+    for w in cand:
+        s = freq.get(w, 0) + extra.get(w, 0)
+        if s >= HIDE_MIN:
+            top[w] = s
+    HIDE_TOP[0] = top
+    return top
+
+
+def all_count(w, freq):
+    # Formos dažnis visuose tekstynuose; knygų ir kitų tekstynų lentelės įkeltos tik tikrinamoms formoms, o jų ir reikia.
+    k = KNYGOS.get(w) or {}
+    return freq.get(w, 0) + int(k.get("leidykla_kiekis") or 0) + sum(n for c, n in KITI_N.get(w, {}).items() if c not in SUM_SKIP)
+
+
 def neighbour(w, freq):
     # Ieškome dažno žodžio per vieną redagavimą: nauja forma gali paslėpti jo rašybos klaidą.
     w = w.lower()
-    own = freq.get(w, 0)
+    top = HIDE_TOP[0] if HIDE_TOP[0] is not None else freq
+    own = all_count(w, freq)
     best = None
-    cands = set(strip_index(freq).get(w.translate(STRIP), ()))
-    for i in range(len(w) + 1):
-        for c in ALPHABET:
-            cands.add(w[:i] + c + w[i:])
-            if i < len(w):
-                cands.add(w[:i] + c + w[i + 1:])
-        if i < len(w):
-            cands.add(w[:i] + w[i + 1:])
-        if i < len(w) - 1:
-            cands.add(w[:i] + w[i + 1] + w[i] + w[i + 2:])
-    cands.discard(w)
+    cands = (set(strip_index(top).get(w.translate(STRIP), ())) | edits1(w)) - {w}
     for c in cands:
-        n = freq.get(c, 0)
-        if n >= 1000 and n >= 100 * max(own, 1) and (best is None or n > best[1]):
+        n = top.get(c, 0)
+        if n >= HIDE_MIN and n >= 100 * max(own, 1) and (best is None or n > best[1]):
             best = (c, n)
     return best
 
 
+def edits1(w, letters=None):
+    # Visi vieno redagavimo variantai: įterpta, pakeista, praleista arba sukeista raidė.
+    out = set()
+    for i in range(len(w) + 1):
+        for c in letters or ALPHABET:
+            out.add(w[:i] + c + w[i:])
+            if i < len(w):
+                out.add(w[:i] + c + w[i + 1:])
+        if i < len(w):
+            out.add(w[:i] + w[i + 1:])
+        if i < len(w) - 1:
+            out.add(w[:i] + w[i + 1] + w[i] + w[i + 2:])
+    return out
+
+
+# Iki tiek formų kaimynus randame tikrindami jų redagavimus; daugiau formų apsimoka dažnų žodžių rodyklė.
+HIDE_DIRECT = 20000
+
+
 def hide_map(words, freq):
-    # Kaimynus ieškome per dažnų žodžių raktų rodyklę, nes visų naujų formų redagavimų perrinkimas milijonams formų per lėtas.
-    top = {w: n for w, n in freq.items() if n >= 1000}
-    full, dels, pos, trans = top, collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
-    sidx = strip_index(freq)
-    for c in top:
-        for i in range(len(c)):
-            k = c[:i] + c[i + 1:]
-            dels[k].append(c)
-            pos[(k, i)].append(c)
-            if i < len(c) - 1 and c[i] != c[i + 1]:
-                trans[c[:i] + c[i + 1] + c[i] + c[i + 2:]].append(c)
+    top = HIDE_TOP[0] if HIDE_TOP[0] is not None else {w: n for w, n in freq.items() if n >= HIDE_MIN}
+    sidx = strip_index(top)
+    words = {w.lower() for w in words}
+    if len(words) <= HIDE_DIRECT:
+        # Rodyklė visiems dažniems žodžiams užima apie 1,5 GB, todėl įprastam PR tikriname tik jo formų redagavimus.
+        # Dažnuose žodžiuose būna ir ne lietuviškų raidžių (w, õ), todėl įterpiame visas jose esančias raides.
+        letters = sorted({ch for c in top for ch in c})
+        near = {w: {c for c in edits1(w, letters) if c in top} for w in words}
+    else:
+        # Kaimynus ieškome per dažnų žodžių raktų rodyklę, nes milijonų formų redagavimų perrinkimas per lėtas.
+        dels, trans = collections.defaultdict(list), collections.defaultdict(list)
+        for c in top:
+            for i in range(len(c)):
+                dels[c[:i] + c[i + 1:]].append(c)
+                if i < len(c) - 1 and c[i] != c[i + 1]:
+                    trans[c[:i] + c[i + 1] + c[i] + c[i + 2:]].append(c)
+        near = {}
+        for w in words:
+            cs = set(dels.get(w, ())) | set(trans.get(w, ()))
+            for i in range(len(w)):
+                k = w[:i] + w[i + 1:]
+                if k in top:
+                    cs.add(k)
+                # Pakeista raidė: to paties ilgio žodis, kuris skiriasi tik i-tąja raide.
+                cs.update(c for c in dels.get(k, ()) if len(c) == len(w) and c[:i] == w[:i] and c[i + 1:] == w[i + 1:])
+            near[w] = cs
     out = {}
-    for w in words:
-        w = w.lower()
-        own = freq.get(w, 0)
-        if own >= 50:
-            continue
-        cands = set(dels.get(w, ())) | set(trans.get(w, ())) | set(sidx.get(w.translate(STRIP), ()))
-        for i in range(len(w)):
-            k = w[:i] + w[i + 1:]
-            if k in full:
-                cands.add(k)
-            cands.update(pos.get((k, i), ()))
-        cands.discard(w)
-        best = max(((c, top[c]) for c in cands if top[c] >= 100 * max(own, 1)), key=lambda x: (x[1], x[0]), default=None)
+    for w, cs in near.items():
+        cs = (cs | set(sidx.get(w.translate(STRIP), ()))) - {w}
+        # Retumo ribą (svoris < 50) taiko skaitytojai, nes tekstynų svoriai dar neapskaičiuoti; čia tik santykis su kaimynu.
+        own = all_count(w, freq)
+        best = max(((c, top[c]) for c in cs if top[c] >= 100 * max(own, 1)), key=lambda x: (x[1], x[0]), default=None)
         if best:
             out[w] = best
     return out
@@ -1145,12 +1219,14 @@ def cmd_changes(a):
         a.fmap = flag_maps({"sem": a.semantika, "dml": a.dml6})
         a.zymos = zymos_suggestions(a, add, big)
         # Dingusios formos irgi galėjo slėpti klaidas, o jų atidengimas yra nauda, todėl kaimynus ieškome abiem kryptimis.
+        if freq is not None:
+            hide_top(freq, getattr(a, "knygos", None), getattr(a, "kiti_path", None))
         a.hmap = hide_map(list(new) + list(lost), freq) if freq is not None else None
         if big:
             # Milijonų formų Hunspell patikra trunka valandą, todėl tikriname BLKT formas, galimai slepiančias klaidas ir kitų formų imtį.
             # Formos su knygų ar DLKT dažniu turi svorį naudai ir kainai, todėl jas tikriname visas; be BLKT lieka tik imtis.
             fq, hm = freq or {}, a.hmap or {}
-            rest = sorted(w for w in chk if not fq.get(w.lower(), 0) and w.lower() not in hm and w.lower() not in KNYGOS and not DLKT_N.get(w.lower()))
+            rest = sorted(w for w in chk if not fq.get(w.lower(), 0) and w.lower() not in hm and w.lower() not in KNYGOS and not any(KITI_N.get(w.lower(), {}).values()))
             chk = (chk - set(rest)) | set(random.Random(0).sample(rest, min(CHECK_SAMPLE, len(rest))))
             a.checked = chk
         # Bendram įvertinimui reikia žinoti, kurias pasikeitusias formas priima Semantika.
@@ -1256,7 +1332,8 @@ def general(cw, types, totals, sem_share=False):
 
 def facts(key, ws, new, lost, freq, matas, sem, types, totals, dml=None, budget=None, vlkk=None, kiti=None):
     # Vieno įrašo įrodymai skaičiuojami tik pasikeitusioms formoms, nes kitas formas vis tiek priima kiti įrašai.
-    f = (lambda w: freq.get(w.lower(), 0)) if freq is not None else (lambda w: None)
+    # Sprendimai remiasi visais tekstynais, todėl ir formos dažnis yra visų tekstynų suma, ne vien BLKT.
+    f = (lambda w: all_count(w.lower(), freq)) if freq is not None else (lambda w: None)
     changed = set(new if key[0] == "+" else lost)
     cw = [w for w in ws if w in changed]
     d = {"forms": ws, "total": len(ws), "n": len(cw), "changed": len(cw)}
@@ -1794,8 +1871,9 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
     if freq is None or (matas is None and sem_rej is None and dml_rej is None):
         return None
 
+    # Formos dažnis visuose tekstynuose, nes netikrintos formos yra tos, kurių neturi nė vienas tekstynas.
     def f(w):
-        return freq.get(w.lower(), 0)
+        return all_count(w.lower(), freq)
 
     def src(w):
         s = {"matas": matas is not None and w.lower() in matas, "sem": sem_rej is not None and w not in sem_rej,
@@ -1803,7 +1881,7 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
         s["real"] = is_real(w, s["sem"], s["dml6"])
         return s
 
-    # Didelio pokyčio žodynais tikriname tik BLKT formas ir imtį, o netikrintų formų BLKT visada 0, todėl nauda nesikeičia.
+    # Didelio pokyčio žodynais tikriname tekstynų formas ir imtį, o netikrintų formų dažnis visada 0, todėl nauda nesikeičia.
     if checked is None:
         new_c, new_u, lost_c, lost_u = list(new), [], list(lost), []
     else:
@@ -1821,7 +1899,7 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
     l_real, l_err = [w for w in lost_c if real(w)], [w for w in lost_c if not real(w)]
 
     def ratio(ws):
-        # Netikrintų formų BLKT 0, todėl tikrų dalį jose vertiname pagal patikrintas formas su BLKT 0.
+        # Netikrintų formų dažnis 0, todėl tikrų dalį jose vertiname pagal patikrintas formas, kurių neturi nė vienas tekstynas.
         z = [w for w in ws if not f(w)]
         return sum(1 for w in z if real(w)) / len(z) if z else 0
 
@@ -1834,7 +1912,7 @@ def overall(new, lost, freq, matas, sem_rej, dml_rej=None, checked=None, hmap=No
         # Visų naujų formų kaimynai jau rasti, o jų šaltiniai patikrinti, todėl skaičius tikslus.
         hits = [(w, f(w)) + hmap[w.lower()] for w in g_other if wt(w, freq) < 50 and w.lower() in hmap and hmap[w.lower()][0] not in newl]
         hide, hide_n = sum(max(wt(w, freq), 1) for w, _, _, _ in hits), len(hits)
-    # Be kaimynų rodyklės slepiamų klaidų dažnis skiriasi formoms su BLKT ir be jo, todėl kiekvieną grupę imame ir dauginame atskirai.
+    # Be kaimynų rodyklės slepiamų klaidų dažnis skiriasi tekstynuose rastoms ir nerastoms formoms, todėl kiekvieną grupę imame ir dauginame atskirai.
     groups = () if hmap is not None else ([w for w in g_other if 0 < f(w) < 50], [w for w in g_other if not f(w)])
     rnd = random.Random(0)
     for grp in groups:
@@ -2321,7 +2399,7 @@ def report(a, add, rem, new, lost, ef, freq, matas, sem, types=None, totals=None
         L += [f"⚠️ Įrašų daugiau nei {MAX_ENTRIES}, todėl siūlymų kiekvienam įrašui nėra; žemiau tik formų pokyčiai. Tokį PR verta skaidyti.", ""]
         if freq is not None and new:
             hm = getattr(a, "hmap", None) or hide_map(new, freq)
-            hits = [(w, freq.get(w.lower(), 0)) + hm[w.lower()] for w in new if w.lower() in hm and not is_real(w, *known_flags(a, w))]
+            hits = [(w, freq.get(w.lower(), 0)) + hm[w.lower()] for w in new if w.lower() in hm and wt(w, freq) < 50 and not is_real(w, *known_flags(a, w))]
             L += [f"Slepiamos klaidos: iš {len(new)} naujų formų {len(hits)} gali paslėpti dažno žodžio klaidą."
                   + (" Pvz.: " + ", ".join(f"*{w}* → *{nb}*" for w, _, nb, _ in sorted(hits, key=lambda x: -x[3])[:10]) if hits else ""), ""]
     if not new and not lost and not D:
