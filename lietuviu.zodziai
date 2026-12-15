@@ -605,8 +605,8 @@ arklas/D
 arklinis/BU
 arkliukas/D
 arklys/D
-armėnas/DN
-armėnė/DN
+armėnas/D
+armėnė/D
 armėniškas/BQN
 armija/D
 armonika/D
@@ -838,8 +838,8 @@ aušra/D
 australas/DN
 australė/DN
 australiškas/BQN
-austras/DN
-austrė/DN
+austras/D
+austrė/D
 austriškas/BQN
 autentifikacija/D
 autentiškas/BQN
@@ -1228,8 +1228,8 @@ bortas/D
 bosas/D
 boselis/D
 bosinis/BUN
-bosnė/DN
-bosnis/DN
+bosnė/D
+bosnis/D
 bosniškas/BQN
 botagas/D
 botanika/D
@@ -1424,7 +1424,7 @@ cinkas/D
 #čionykštis/DN			# bdv.
 čionykštis/BUN
 cirkas/D
-cirkuliacija/DN
+cirkuliacija/D
 cirkuliacinis/BUN
 cirkuliarinis/BUN
 citata/D
@@ -1581,7 +1581,7 @@ debetas/D
 debiutantas/D
 debiutas/D
 dėdė/D
-dedeklė/DN
+dedeklė/D
 dedikacinis/BUN
 defektas/D
 defektinis/BUN
@@ -1675,7 +1675,7 @@ dešinėn
 dešiniarankis/D
 dešininis/BU
 #dešinys/BQ
-dėslumas/DN
+dėslumas/D
 dėsningas/BQN
 dėsnis/D
 dešra/D
@@ -2091,7 +2091,7 @@ eksprezidentas/D
 ekspromtas/D
 eksteritorinis/BUN
 ekstrakcinis/BUN
-ekstraktas/DN
+ekstraktas/D
 ekstralingvistinis/BUN
 ekstraordinarinis/BUN
 ekstravagantiškas/BQN
@@ -2323,7 +2323,7 @@ filologė/D
 filologija/D
 filologinis/BU
 filomenija/D
-filosofas/D
+filosofas/DN
 filosofė/DN
 filosofija/D
 filosofinis/BUN
@@ -3378,7 +3378,7 @@ jovaras/D
 jubiliatas/D
 jubiliatė/D
 jubiliejinis/BU
-jubiliejus/DN
+jubiliejus/D
 judesys/D
 judrus/BQN
 jugoslavas/D
@@ -4976,14 +4976,14 @@ matomumas/D
 matrica/D
 matuoklis/D
 maudynės/D
-mauras/DN
+mauras/D
 mauriškas/BQN
 mažakraujystė/D
 mažametis/D
 mažametė/D
 mažas/BQN
 mažens
-mazgas/DN
+mazgas/D
 mažiukas/D
 mažybinis/BUN
 mažylė/D
@@ -5640,7 +5640,7 @@ nuoseklus/BQN
 nuosėda/D
 nuoširdus/BQN
 nuoskauda/D
-nuosmukis/DN
+nuosmukis/D
 nuosprendis/D
 nuostaba/DN
 nuostabus/BQN
@@ -5667,7 +5667,7 @@ nusikalstamumas/D
 nusikaltėlė/D
 nusikaltėlis/D
 nusikaltimas/D
-nusilpimas/DN
+nusilpimas/D
 nutartis/MI
 oazė/D
 obelis/MK
@@ -6657,7 +6657,7 @@ pradinukas/D
 pradinukė/D
 pradmuo/V
 pradžia/D
-pradžiamokslis/DN
+pradžiamokslis/D
 #praeitas/B
 praeitis/MI
 praeivė/D
@@ -8404,7 +8404,7 @@ spaustinis/BUN
 spaustuvė/D
 spazmas/D
 spazminis/BUN
-specialistas/D
+specialistas/DN
 specialistė/DN
 specializacija/D
 specialybė/D
@@ -9204,7 +9204,7 @@ tragedija/D
 tragiškas/BQN
 trajektorija/D
 trakiškė/D
-trakiškis/DN
+trakiškis/D
 traktas/D
 traktatas/D
 traktorininkas/D
@@ -10083,7 +10083,7 @@ zefyras/D
 želė/D
 žemaitė/DN
 žemaitis/DN
-žemaitukas/DN
+žemaitukas/D
 žemas/BQN
 žemdirbys/D
 žemė/D
