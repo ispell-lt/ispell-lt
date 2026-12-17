@@ -126,6 +126,8 @@ flag *a:
 
         [PB]    >       NEAPI
         [^PB]   >       NEAP
+        [PB]    >       NEBEAPI
+        [^PB]   >       NEBEAP
 
 flag *b:
         [DT]    >       ATI
@@ -133,74 +135,98 @@ flag *b:
 
         [DT]    >       NEATI
         [^DT]   >       NEAT
+        [DT]    >       NEBEATI
+        [^DT]   >       NEBEAT
 flag *c:
         .       >       Į
         .       >       NEĮ
+        .       >       NEBEĮ
 flag *d:
         .       >       IŠ
         .       >       NEIŠ
+        .       >       NEBEIŠ
 flag *e:
         .       >       NU
         .       >       NENU
+        .       >       NEBENU
 flag *f:
         .       >       PA
         .       >       NEPA
+        .       >       NEBEPA
 flag *g:
         .       >       PAR
         .       >       NEPAR
+        .       >       NEBEPAR
 flag *h:
         .       >       PER
         .       >       NEPER
+        .       >       NEBEPER
 flag *i:
         .       >       PRA
         .       >       NEPRA
+        .       >       NEBEPRA
 flag *j:
         .       >       PRI
         .       >       NEPRI
+        .       >       NEBEPRI
 flag *k:
         .       >       SU
         .       >       NESU
+        .       >       NEBESU
 flag *l:
         .       >       UŽ
         .       >       NEUŽ
+        .       >       NEBEUŽ
 #################################################
 flag *m:
         .       >       APSI
         .       >       NEAPSI
+        .       >       NEBEAPSI
 
 flag *n:
         .       >       ATSI
         .       >       NEATSI
+        .       >       NEBEATSI
 flag *o:
         .       >       ĮSI
         .       >       NEĮSI
+        .       >       NEBEĮSI
 flag *p:
         .       >       IŠSI
         .       >       NEIŠSI
+        .       >       NEBEIŠSI
 flag *q:
         .       >       NUSI
         .       >       NENUSI
+        .       >       NEBENUSI
 flag *r:
         .       >       PASI
         .       >       NEPASI
+        .       >       NEBEPASI
 flag *s:
         .       >       PARSI
         .       >       NEPARSI
+        .       >       NEBEPARSI
 flag *t:
         .       >       PERSI
         .       >       NEPERSI
+        .       >       NEBEPERSI
 flag *u:
         .       >       PRASI
         .       >       NEPRASI
+        .       >       NEBEPRASI
 flag *v:
         .       >       PRISI
         .       >       NEPRISI
+        .       >       NEBEPRISI
 flag *w:
         .       >       SUSI
         .       >       NESUSI
+        .       >       NEBESUSI
 flag *x:
         .       >       UŽSI
         .       >       NEUŽSI
+        .       >       NEBEUŽSI
 
 suffixes
 
