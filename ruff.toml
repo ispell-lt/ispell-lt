@@ -1,0 +1,7 @@
+# Upstream skriptų (tools/*.py, tools/utils) netaisome, todėl tikriname tik mūsų skriptus.
+extend-exclude = ["tools/ispell2myspell.py", "tools/sort.py", "tools/sutrauka.py", "tools/utils"]
+
+[lint]
+# Be numatytųjų taisyklių tikriname ir pyflakes, pycodestyle bei bugbear; ilgos eilutės leidžiamos, nes tekstai lietuviški ir ilgi.
+extend-select = ["F", "E", "W", "B"]
+ignore = ["E501"]
