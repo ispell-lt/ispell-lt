@@ -22,9 +22,13 @@ def makefile_dicts(root, fallback):
             text = f.read().replace("\\\n", " ")
     except OSError:
         return fallback
-    m = re.search(r"^DICTS\s*:?=(.*)$", text, re.MULTILINE)
-    found = m.group(1).split() if m else []
-    return found + [d for d in fallback if d not in found] if found else fallback
+    found = []
+    for m in re.finditer(r"^DICTS\s*(\+=|:?=)(.*)$", text, re.MULTILINE):
+        # Priskyrimas pradeda sąrašą iš naujo, o += prideda, kaip daro make.
+        found = (found if m.group(1) == "+=" else []) + m.group(2).split()
+    # Sąrašą lemia Makefile, o ištrinto failo pavadinimas praleidžiamas, kad patikra nelūžtų dėl jo išbraukimo.
+    found = [d for d in found if os.path.exists(os.path.join(root, d))]
+    return found or fallback
 
 
 DICTS = makefile_dicts(ROOT, DICTS)
@@ -50,7 +54,12 @@ NONNORM_WEIGHT = 0.25
 
 
 def run(cmd, inp):
-    return subprocess.run(cmd, input=inp, capture_output=True, text=True, env=ENV, check=False).stdout
+    r = subprocess.run(cmd, input=inp, capture_output=True, text=True, env=ENV, check=False)
+    if r.returncode:
+        # Nepavykęs Hunspell grąžina tuščią išvestį, kuri atrodytų kaip „viskas priimta“, todėl gedimą pranešame ir grąžiname None.
+        print(f"įspėjimas: {' '.join(cmd[:5])}: {r.stderr.strip()[-200:]}", file=sys.stderr)
+        return None
+    return r.stdout
 
 
 def our_entries(root=ROOT):
@@ -99,12 +108,15 @@ def stems(prefix, words):
     parts = [words[i::JOBS] for i in range(JOBS)] if len(words) > 20000 else [words]
     res = collections.defaultdict(set)
     with concurrent.futures.ThreadPoolExecutor(len(parts)) as ex:
-        outs = ex.map(lambda ws: run(["hunspell", "-i", "UTF-8", "-d", prefix, "-s"], "\n".join(ws) + "\n"), parts)
-        for out in outs:
-            for line in out.splitlines():
-                p = line.split()
-                if len(p) == 2:
-                    res[p[0]].add(p[1])
+        outs = list(ex.map(lambda ws: run(["hunspell", "-i", "UTF-8", "-d", prefix, "-s"], "\n".join(ws) + "\n"), parts))
+    # Be visų dalių lemų rezultatas būtų neišsamus, todėl gedimas grąžina None, kad jis nepatektų į podėlį.
+    if any(out is None for out in outs):
+        return None
+    for out in outs:
+        for line in out.splitlines():
+            p = line.split()
+            if len(p) == 2:
+                res[p[0]].add(p[1])
     return res
 
 
@@ -129,6 +141,8 @@ def cached_stems(prefix, words):
     new = [w for w in words if w not in known]
     if new:
         got = stems(prefix, new)
+        if got is None:
+            return {w: set(known[w]) for w in words if known.get(w)}
         for w in new:
             known[w] = sorted(got.get(w, ()))
         try:
@@ -144,7 +158,8 @@ def cached_stems(prefix, words):
 
 class Sources:
     def __init__(self, prefixes, root=ROOT):
-        self.prefixes = {k: v for k, v in prefixes.items() if v and os.path.exists(v + ".dic")}
+        # Hunspell be .aff failo neveikia, todėl šaltinį imame tik turint abu failus, kaip has_dic tikrinimas.py.
+        self.prefixes = {k: v for k, v in prefixes.items() if v and os.path.exists(v + ".dic") and os.path.exists(v + ".aff")}
         self.flags = {k: source_flags(v) for k, v in self.prefixes.items()}
         entries = our_entries(root)
         heads = sorted({e.partition("/")[0] for e in entries})
@@ -415,8 +430,9 @@ def has_head(c, lemma):
 
 
 def accepted(prefix, words):
-    bad = set(run(["hunspell", "-i", "UTF-8", "-d", prefix, "-l"], "\n".join(words) + "\n").split())
-    return set(words) - bad
+    out = run(["hunspell", "-i", "UTF-8", "-d", prefix, "-l"], "\n".join(words) + "\n")
+    # Kai Hunspell nepavyko, nė viena forma nelaikoma priimta, kad nebūtų siūlomos visos žymos.
+    return set() if out is None else set(words) - set(out.split())
 
 
 def lemmas_of(src, heads):
@@ -424,7 +440,7 @@ def lemmas_of(src, heads):
     out, rest = {}, sorted(set(heads))
     for k in ("dml", "sem"):
         if k in src.prefixes and rest:
-            st = stems(src.prefixes[k], rest)
+            st = stems(src.prefixes[k], rest) or {}
             for h in rest:
                 s = st.get(h)
                 if s:
@@ -593,7 +609,7 @@ def score_all(src, lemmas, aff, corpora, exclude_self=False, extra=None, lemma_f
     dml = set()
     for k in ("dml", "sem"):
         if k in src.prefixes and words:
-            got = stems(src.prefixes[k], sorted(words))
+            got = stems(src.prefixes[k], sorted(words)) or {}
             if k == "dml":
                 dml = set(got)
             for w, ls in got.items():
