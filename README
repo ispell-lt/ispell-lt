@@ -102,43 +102,19 @@ ispell-lt žodynai:
 
         2.1 Reikalavimai:
 
-OS: Linux (*nix), MS Windows (Cygwin/GnuWin/MinGW-Msys).
-ispell (v3.1+), python (v2.3+), gnu make (v3.78+).
-aspell žodynui parengti: Perl (v5.6+), aspell (v0.50+).
+OS: bet kuri, kurioje veikia Python (v3.8+): Linux, macOS, MS Windows ir kt.
+Žodynui ir LibreOffice, Mozillos ir myspell paketams užtenka Python.
+ispell žodynui (lietuviu.hash): ispell (v3.1+).
+aspell žodynui parengti: Perl (v5.6+), aspell (v0.50+), make.
 
+Viską surenka tools/surinkti.py. Makefile (gnu make) tik kviečia šį skriptą,
+todėl be make tą patį galima padaryti tiesiogiai, pvz.:
 
-MS Windows aplinkoje:
-    * Cygwin (rekomenduotina); turi viską, ko reikia ar gali prireikti:
-        shell, core/file utils, ispell, aspell, t.t.
+        python3 tools/surinkti.py myspell
+        py tools/surinkti.py dists          (MS Windows)
 
-    ARBA alternatyvos:
-
-    * GnuWin32:
-      ispell-lt reikmėms reikės šių paketų:
-        Make, CoreUtils, FindUtils, Sed, Grep, Tar, Zip, Gzip, Cpio, Libiconv.
-
-      2011 m GnuWin32 neplatina/nesiūlo jokio shell'o, todėl papildomai
-      būtina įsidiegti win32 bash/zsh/kt. ir atitinkamai nustatyti Makefile
-      SHELL kintamojo reikšmę į exe failo pavadinimą (pvz.: SHELL = zsh.exe).
-      Būtina sąlyga – programa turi būti randama aplinkos kintamąjame PATH
-      nurodytuose aplankuose. Kita išeitis – pervadinti shell programą į
-      sh.exe ir perkelti šį failą į GnuWin32 'bin' (ar kitą, nurodytą PATH
-      kelyje) aplanką.
-
-     * MinGW Msys: http://www.mingw.org/ (mingw-get)
-       ispell-lt reikmėms reikės šių paketų:
-       msys-core, core-utils, make, findutils, libintl, libiconv, regex,
-       termcap, bash/dash, sed, grep, less, tar, zip, gzip.
-
-      - unix shell win32:
-          win-zsh (http://zsh-nt.sourceforge.net);
-          MinGW-Msys bash/dash;
-          zsh.exe (http://unxutils.sourceforge.net/UnxUpdates.zip).
-
-      - ispell win32:
-          ispell v3.3.02 platinama su W32Tex:
-          http://w32tex.org/w32/ispell-3.3.02-w32.tar.xz
-          (v3.1.20, v3.2.06 galima rasti w32TeX ftp archyvuose ar webarchive)
+ispell win32 platinama su W32Tex:
+http://w32tex.org/w32/ispell-3.3.02-w32.tar.xz
 
 
         Afiksų taisyklėse žymos yra didžiosios ir mažosios raidės, todėl
@@ -157,6 +133,8 @@ buvo sukompiliuota ispell programa, surinkite komandą:
 Norėdami tiesiog pasidaryti lietuvių kalbos ispell žodyną, surinkite:
 
         make
+
+(arba be make: python3 tools/surinkti.py)
 
 ir iš visų žodynų, įskaitant ir lietuviu.jargon (!), bus pagaminti
 žodynų failai:
