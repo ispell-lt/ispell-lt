@@ -162,7 +162,7 @@ akvarelinis/BUN
 akvariumas/D
 alavingas/BNQ
 alavinis/BUN
-alavuotas/BN
+alavuotas/BQN
 alavuotojas/D
 albanas/D
 albaniškas/BNQ
@@ -187,7 +187,7 @@ aliarminis/BUN
 aliejingas/BNQ
 aliejinis/BUN
 aliejukas/D
-aliejuotas/BN
+aliejuotas/BQN
 aliejus/D
 alimentai/D
 alinis/BUN
@@ -484,7 +484,7 @@ apgamas/D
 apgaudinėtojas/D
 apgaulė/D
 apgaulingas/BQN
-apgaulus/BN
+apgaulus/BQN
 apgavikas/D
 apgavikė/D
 apgavikiškas/BNQ
@@ -2637,7 +2637,7 @@ gimdyvė/D
 giminaitė/D
 giminaitis/D
 giminė/D
-giminingas/BN
+giminingas/BQN
 giminystė/D
 gimnastika/D
 gimnazija/D
@@ -2775,7 +2775,7 @@ grėsmė/D
 grėsmingas/BQN
 grėva/D                         # DLKŽ: dramblotas žmogus, kelmas, griozdas, griaumedis
 greta/D
-gretimas/BN
+gretimas/BQN
 griaučiai/D
 grietinė/D
 grietinėlė/D
@@ -3266,7 +3266,7 @@ isteriškas/BQN
 ištęstinis/BUN
 išties
 ištikimybė/DN
-ištisas/BN
+ištisas/BQN
 istorija/D
 istoriografija/D
 istoriografinis/BUN
@@ -3331,7 +3331,7 @@ izoterminis/BU
 izotropinis/BUN
 įžūlus/BQN
 įžvalgus/BNQ
-ydingas/BN
+ydingas/BQN
 yla/D
 ypatingas/BQN
 ypatybė/D
@@ -4724,7 +4724,7 @@ lingvistika/D
 lingvistinis/BUN
 linija/D
 linijinis/BUN
-linijiškas/BN
+linijiškas/BQN
 lininis/BUN
 liniuotė/D
 linkmė/D
@@ -5633,7 +5633,7 @@ nuoroda/D
 nuorūka/D
 nuošalė/DN
 nuošalus/BQN
-nuosavas/BN
+nuosavas/BQN
 nuosavybė/D
 nuosavybinis/BUN
 nuoseklus/BQN
@@ -5725,7 +5725,7 @@ oponentė/D
 opozicija/D
 opozicinis/BU
 opšrus/D
-optimalus/BN
+optimalus/BQN
 optimistas/D
 optimistinis/BUN
 optimistiškas/BQN
@@ -8169,7 +8169,7 @@ sklerozė/D
 skliaustas/D
 skliaustelis/D
 skliautas/D
-sklidinas/BN
+sklidinas/BQN
 sklypas/D
 sklypelis/D
 skola/D
@@ -8517,7 +8517,7 @@ statybinis/BUN
 statybvietė/D
 statytinė/D
 statytinis/D
-statmenas/BN
+statmenas/BQN
 statula/D
 status/BQN
 statusas/D
@@ -9034,7 +9034,7 @@ terminas/D
 terminija/D
 terminologija/D
 terminologinis/BUN
-terminuotas/BN
+terminuotas/BQN
 termoelektrinis/BUN
 termofikacinis/BUN
 termokarstinis/BUN
@@ -9275,7 +9275,7 @@ triatlonininkas/D
 triatlonininkė/D
 tribunolas/D
 trigeris/D
-trigubas/B
+trigubas/BQN
 trijulė/D
 trikampėlis/D
 trikampis/BUD
@@ -9428,7 +9428,7 @@ unija/D
 unikalus/BQN
 unipolinis/BUN
 unitarinis/BUN
-universalus/BN
+universalus/BQN
 universitetas/D
 uodas/D
 uodė/D
@@ -9583,7 +9583,7 @@ vakarietė/DN
 vakarietis/DN
 vakarietiškas/BQN
 vakarinis/BU
-vakarykščias/BN
+vakarykščias/BQN
 vakarykštis/BUN
 vakaronė/D
 vakarop
@@ -9847,7 +9847,7 @@ vienaskaita/D
 vienaskaitinis/BUN
 vienatvė/D
 vienetinis/BUN
-viengubas/B
+viengubas/BQN
 viengungis/D
 vieningas/BQN
 vienintelis/BUN
@@ -9967,7 +9967,7 @@ vizažistė/D
 visceralinis/BUN
 viščiukas/D
 visiškas/BQN
-visokeriopas/BN
+visokeriopas/BQN
 visokiausias/BN
 višta/D
 vištiena/D
