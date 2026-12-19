@@ -1713,8 +1713,8 @@ išsivaipyti/TNX
 išsivaipo/ENX
 išsivaipė/YNX
 išvydo/PNX
-išvysta/ENX
-išvysti/TNX
+išvysta/ENZ
+išvysti/TNZ
 įtakoja/ENX
 įtakojo/PNX
 įtakoti/TNX
@@ -3104,9 +3104,9 @@ pasakojo/POSXbdefhjkprv
 #pasakojosi/P                   # sngr. pasakojo/.*O
 pasakoti/TRSXbdefhjkprv
 #pasakotis/T                    # sngr. pasakoti/.*R
-patiko/PNXg
-patikti/TNXg
-patinka/ENXg
+patiko/PNZg
+patikti/TNZg
+patinka/ENZg
 paveldėjo/PNX
 paveldėti/TNX
 paveldi/ENX
@@ -3376,9 +3376,9 @@ prausia/ERSXabdemnpq
 #prausiasi/E                    # sngr. prausia/.*R
 prausti/TRSXabdemnpq
 #praustis/T                     # sngr. prausti/.*R
-pražydo/PNX
-pražysta/ENX
-pražysti/TNX
+pražydo/PNZ
+pražysta/ENZ
+pražysti/TNZ
 preziumavo/PNX
 preziumuoja/ENX
 preziumuoti/TNX

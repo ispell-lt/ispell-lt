@@ -496,7 +496,7 @@ taisykles (formatą):
    ###########################
 
    Sangrąžinėms priešdėlinėms veiksmažodžių formoms gauti reikia pridėti /S
-   (dalelytės: ne, nebe, nesi, nebesi, besi, tebesi)
+   (dalelytės: ne, nebe, nesi, nebesi, besi, tesi, tebesi)
    Pvz.:
         moko/S > nebesimoko, besimoko, tebesimoko, ...
 
@@ -510,6 +510,13 @@ taisykles (formatą):
         sakyti/X, matyti/X > tebesakyti, tesakyti, tematyti, tebematyti, ...
 
    Priešdėlinių dalelyčių žymas galima derinti, pvz.: sako/SX, kabo/NX ...
+
+   Priešdėliniam veiksmažodžiui, kurio formos su be, te, tebe tikrai
+   vartojamos, vietoje /X rašoma /Z. Formos tos pačios, bet sutrauka.py
+   tokio žodžio nesutraukia į šaknį, todėl jos nedingsta. Žymą gauna
+   visi šeimos įrašai (bendratis, esamasis ir būtasis laikas).
+   Pvz.:
+        pasakyti/TNZ, pasako/ENZ, pasakė/PNZ > bepasakyti, tepasakė, ...
 
    #
    # Priešdėliai:
