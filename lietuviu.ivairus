@@ -16,7 +16,6 @@ man
 mane
 manim
 manimi
-manim
 manyje
 mes
 mūsų
@@ -213,12 +212,10 @@ kuriedviem
 kuriemdviem
 
 kuriedvi		# retas
-kuriųdviejų
 kuriodviem
 kuriomdviem
 
 katriedvi		# retas, tekstynui nežinomas
-katrųdviejų
 katrodviem
 katromdviem
 
@@ -507,7 +504,6 @@ kol
 kolei
 tol
 tolei
-šiol
 šiolei
 aukštėliau
 kada
@@ -518,8 +514,6 @@ tarsi
 tarytum
 kitąryt
 sąlyginai
-kairėn
-dešinėn
 nuosavybėn
 gimtinėn
 tėvynėn
@@ -550,39 +544,28 @@ daugkart
 daugmaž
 daugsyk
 dešimtkart
-dukart
 dusyk
 gangreit
 ikšiol
 iktol
 ikvaliai
 irgi
-iškart
 išsyk
-išties
 išvien
 išvis
 kaipmat
 kartkartėm
 kartkartėmis
-kasdien
 kasdieną
-kaskart
-kasmet
 kasnakt
 kasryt
 kassyk
 kasvakar
-kažkada
-kažkaip
-kažkiek
-kažkodėl
 kažkur
 keliskart
 kelissyk
 keturiskart
 kieksyk
-kiekvienąkart
 kiekvienąsyk
 kitądien
 kitąkart
@@ -596,20 +579,16 @@ maždaug
 mažne
 nėmaž
 ničniekur
-niekuomet
 pakarčiui
 paskiemeniui
 paskutinįsyk
 penkiskart
-perdėm
 perdien
 pernakt
 pernelyg
 perniek
-perpus
 pervirš
 peržiem
-pirmąkart
 pirmąsyk
 pirmukart
 pirmusyk
@@ -618,7 +597,6 @@ porąsyk
 pradieniui
 pramečiui
 priešpiet
-retkarčiais
 retsykiais
 suvis
 šešiskart
@@ -626,18 +604,12 @@ suvis
 šiaipgi
 šiaipjau
 šiąnakt
-šiandien
 šiandieną
 šiapus
-šičia
-šiemet
-šįkart
 šįmet
 šimtąkart
 šimtąsyk
-šįryt
 šįsyk
-šitaip
 šitiek
 šiuokart
 šiuolaik
@@ -647,34 +619,26 @@ tądien
 taipgi
 tąkart
 tąnakt
-tarytum
-tarsi
 tenlink
 trečiąkart
 trečiąsyk
 trečiukart
-triskart
 trissyk
 tučtuoj
 tučtuojau
 tuokart
 tuolaik
-tuomet
 tuosyk
 užpernai
 užporyt
 užtai
-užtat
 užužvakar
-užvakar
 užvis
 vakarnakt
-vėlgi
 vienąkart
 vienąsyk
 vienkart
 visgi
-visuomet
 žūtbūt
 
 
@@ -715,9 +679,6 @@ viršuj
 įkypai
 kiaurai
 skradžiai
-abipus
-anapus
-šiapus
 abigaliai
 apie
 aplink
@@ -746,24 +707,15 @@ už
 ai
 oi
 et
-beveik
-bemaž
-daugmaž
-maždaug
-kone
 deja
 ech
-irgi
-mažne
 mat
 dar
 dargi
 beje
 pat
 vėl
-vėlgi
 vis
-visgi
 bent
 ypač
 itin
@@ -784,7 +736,6 @@ taip
 negi
 nejau
 nejaugi
-taipogi
 argi
 gal
 galgi
@@ -802,16 +753,10 @@ juk
 vai
 tiesiog
 stačiai
-išvis
-užvis
-anaiptol
 gan
 gana/N
-kuomet
-pernelyg
 rodos
 kaipgi
-kurgi
 regis
 
 # skaitvardžiai
@@ -894,7 +839,6 @@ trejetukas/D
 ketvertas/D
 ketvertukas/D
 penketas/D
-penketukas/D
 šešetas/D
 šešetukas/D
 septynetas/D
@@ -906,7 +850,6 @@ devynetukas/D
 pirmas/BQN
 antras/H
 trečias/H
-trečdalis/D
 ketvirtas/H
 penktas/H
 šeštas/H
@@ -960,7 +903,6 @@ aštuoniasdešimttūkstantas/H
 devyniasdešimttūkstantas/H
 milijoninis/BU
 milijardinis/BU
-dviese
 trise
 keturiese
 penkiese
@@ -1011,7 +953,6 @@ ml
 h
 
 # santrumpos iš http://www.vlkk.lt/lt/article.poo/61
-a
 adv
 akad
 aklg
@@ -1056,7 +997,6 @@ faks
 filol
 filos
 G
-g
 gen
 geol
 gerb
@@ -1067,7 +1007,6 @@ gv
 Įn
 insp
 inž
-ir
 istor
 y
 J
@@ -1085,10 +1024,7 @@ Kr
 kr
 kt
 kun
-l
 ltn
-m
-mat
 med
 mgnt
 mgr
@@ -1109,7 +1045,6 @@ p
 pan
 pav
 pavad
-pirm
 pl
 plg
 plk
@@ -1141,7 +1076,6 @@ sr
 st
 str
 stud
-t
 techn
 tel
 teol
@@ -1154,7 +1088,6 @@ V
 vad
 ved
 vet
-virš
 vyr
 vyresn
 vlsč
@@ -1334,19 +1267,14 @@ mėnuo
 # linksniai (vardininkas, kilmininkas, galininkas), bent du iš jų.
 #
 apčiuopiamas/BQN
-geidžiamas/BQN
 juntamas/BQN
 mylimas/BQN
-neigiamas/BQN
 pakenčiamas/BQN
 pastebimas/BQN
-patikimas/BQN
 prieinamas/BQN
-priklausomas/BQN
 sukalbamas/BQN
 suprantamas/BQN
 teigiamas/BQN
-tinkamas/BQN
 įmanomas/BQN
 įtikimas/BQN
 įtikinamas/BQN
