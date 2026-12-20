@@ -605,8 +605,8 @@ arklas/D
 arklinis/BU
 arkliukas/D
 arklys/D
-armėnas/D
-armėnė/D
+armėnas/DN
+armėnė/DN
 armėniškas/BQN
 armija/D
 armonika/D
@@ -838,8 +838,8 @@ aušra/D
 australas/DN
 australė/DN
 australiškas/BQN
-austras/D
-austrė/D
+austras/DN
+austrė/DN
 austriškas/BQN
 autentifikacija/D
 autentiškas/BQN
@@ -1228,8 +1228,8 @@ bortas/D
 bosas/D
 boselis/D
 bosinis/BUN
-bosnė/D
-bosnis/D
+bosnė/DN
+bosnis/DN
 bosniškas/BQN
 botagas/D
 botanika/D
@@ -4976,7 +4976,7 @@ matomumas/D
 matrica/D
 matuoklis/D
 maudynės/D
-mauras/D
+mauras/DN
 mauriškas/BQN
 mažakraujystė/D
 mažametis/D
@@ -5667,7 +5667,7 @@ nusikalstamumas/D
 nusikaltėlė/D
 nusikaltėlis/D
 nusikaltimas/D
-nusilpimas/D
+nusilpimas/DN
 nutartis/MI
 oazė/D
 obelis/MK
@@ -9204,7 +9204,7 @@ tragedija/D
 tragiškas/BQN
 trajektorija/D
 trakiškė/D
-trakiškis/D
+trakiškis/DN
 traktas/D
 traktatas/D
 traktorininkas/D

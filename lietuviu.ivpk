@@ -7307,7 +7307,7 @@ austinis/BUN
 #austis/T                       # sngr. austi/.*R
 austyti/TWNX
 austo/ENX
-australas/DN
+australas/D
 austras/D
 austrė/D
 austuvas/D
@@ -8588,8 +8588,8 @@ beletristas/D
 beletristė/D
 beletristika/D
 beletristinis/BUN
-belgas/DN
-belgė/DN
+belgas/D
+belgė/D
 belytis/BUN
 belstelėja/ENX
 belstelėjo/PNX
@@ -9871,8 +9871,8 @@ brązgino/PONX
 #brązginosi/P                   # sngr. brązgino/.*O
 brązginti/TRNX
 #brązgintis/T                   # sngr. brązginti/.*R
-brazilas/DN
-brazilė/DN
+brazilas/D
+brazilė/D
 #bražkė/YNX
 #bražko/ENX
 breikšti/TNX
@@ -9965,8 +9965,8 @@ brįsti/TNX
 bristi/TRNX
 bristi/TRNXacedihlu
 #bristis/T                      # sngr. bristi/.*R
-britas/DN
-britė/DN
+britas/D
+britė/D
 brizas/D
 brizgalas/D
 brizgilas/D
@@ -10343,8 +10343,8 @@ bukti/TNX
 bukutis/D
 buldogas/D
 buldozeris/D
-bulgaras/DN
-bulgarė/DN
+bulgaras/D
+bulgarė/D
 bulius/D
 buljonas/D
 bulvaras/D
@@ -39044,8 +39044,8 @@ lietpaltinis/BUN
 lietpaltis/D
 lietsargis/D
 lietus/D
-lietuvaitė/DN
-lietuvaitis/DN
+lietuvaitė/D
+lietuvaitis/D
 lietuvėja/ENX
 lietuvėjo/PNX
 lietuvėti/TNX
@@ -60962,8 +60962,8 @@ portretistė/D
 portretuoja/ENX
 portretuoti/TNX
 portsigaras/D
-portugalas/DN
-portugalė/DN
+portugalas/D
+portugalė/D
 portveinas/D
 porūgštis/BUN
 poruoja/ERNX
@@ -70253,8 +70253,8 @@ rokiravo/PNX
 rokiruoja/ENX
 rokiruotė/D
 rokiruoti/TNX
-rokiškėnas/DN
-rokiškėnė/DN
+rokiškėnas/D
+rokiškėnė/D
 rokiškietė/D
 rokiškietis/D
 rokokas/D
@@ -86125,8 +86125,8 @@ tebesišaipo/E
 šiauduoja/ENX
 šiauduotas/BQN
 šiauduoti/TNX
-šiaulietė/DN
-šiaulietis/DN
+šiaulietė/D
+šiaulietis/D
 šiauliškė/D
 šiauliškis/D
 šiaurė/D
@@ -89154,8 +89154,8 @@ tauškynė/D
 tauškus/BQN
 tauškutis/D
 tauta/D
-tautietė/DN
-tautietis/DN
+tautietė/D
+tautietis/D
 tautina/ENX
 tautininkas/D
 tautininkė/D
