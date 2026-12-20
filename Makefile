@@ -187,7 +187,7 @@ install: lietuviu.hash
 endif
 
 
-lietuviu.dict: $(DICTS)
+lietuviu.dict: $(DICTS) $(D_TOOLS)/sutrauka.py
 	cat $(DICTS) | $(PYCMD) $(D_TOOLS)/sutrauka.py > $@
 ifdef MSWIN
 	$(call dos2unix,$@)
@@ -207,9 +207,9 @@ lt_LT.dic: lietuviu.dict
 	wc -l < $< | tr -d ' ' > $(D_DST)/$@
 	cat $< >> $(D_DST)/$@
 
-lt_LT.aff: lietuviu.aff
+lt_LT.aff: lietuviu.aff etc/myspell/myspell.aff $(D_TOOLS)/ispell2myspell.py
 	mkdir -p $(D_DST)
-	$(PYCMD) $(D_TOOLS)/ispell2myspell.py -c $(MY_AFF) -e UTF-8 -s $^ > $(D_DST)/$@
+	$(PYCMD) $(D_TOOLS)/ispell2myspell.py -c $(MY_AFF) -e UTF-8 -s $< > $(D_DST)/$@
 ifdef MSWIN
 	$(call dos2unix,$(D_DST)/$@)
 endif
