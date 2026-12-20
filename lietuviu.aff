@@ -78,9 +78,16 @@ flag *S:
         .       >       NESI
         .       >       NEBESI
         .       >       BESI
+        .       >       TESI
         .       >       TEBESI
 
 flag *X:
+        .       >       BE
+        .       >       TE
+        .       >       TEBE
+
+# Z duoda tas pačias formas kaip X, bet sutrauka.py priešdėlinio veiksmažodžio su Z nesutraukia į šaknį, todėl lieka jo be-, te- ir tebe- formos (bepasakyti).
+flag *Z:
         .       >       BE
         .       >       TE
         .       >       TEBE
@@ -128,6 +135,7 @@ flag *a:
         [^PB]   >       NEAP
         [PB]    >       NEBEAPI
         [^PB]   >       NEBEAP
+        [^PB]   >       TEAP
 
 flag *b:
         [DT]    >       ATI
@@ -137,6 +145,8 @@ flag *b:
         [^DT]   >       NEAT
         [DT]    >       NEBEATI
         [^DT]   >       NEBEAT
+        [DT]    >       TEATI
+        [^DT]   >       TEAT
 flag *c:
         .       >       Į
         .       >       NEĮ
@@ -145,48 +155,59 @@ flag *d:
         .       >       IŠ
         .       >       NEIŠ
         .       >       NEBEIŠ
+        .       >       TEIŠ
 flag *e:
         .       >       NU
         .       >       NENU
         .       >       NEBENU
+        .       >       TENU
 flag *f:
         .       >       PA
         .       >       NEPA
         .       >       NEBEPA
+        .       >       TEPA
 flag *g:
         .       >       PAR
         .       >       NEPAR
         .       >       NEBEPAR
+        .       >       TEPAR
 flag *h:
         .       >       PER
         .       >       NEPER
         .       >       NEBEPER
+        .       >       TEPER
 flag *i:
         .       >       PRA
         .       >       NEPRA
         .       >       NEBEPRA
+        .       >       TEPRA
 flag *j:
         .       >       PRI
         .       >       NEPRI
         .       >       NEBEPRI
+        .       >       TEPRI
 flag *k:
         .       >       SU
         .       >       NESU
         .       >       NEBESU
+        .       >       TESU
 flag *l:
         .       >       UŽ
         .       >       NEUŽ
         .       >       NEBEUŽ
+        .       >       TEUŽ
 #################################################
 flag *m:
         .       >       APSI
         .       >       NEAPSI
         .       >       NEBEAPSI
+        .       >       TEAPSI
 
 flag *n:
         .       >       ATSI
         .       >       NEATSI
         .       >       NEBEATSI
+        .       >       TEATSI
 flag *o:
         .       >       ĮSI
         .       >       NEĮSI
@@ -195,38 +216,47 @@ flag *p:
         .       >       IŠSI
         .       >       NEIŠSI
         .       >       NEBEIŠSI
+        .       >       TEIŠSI
 flag *q:
         .       >       NUSI
         .       >       NENUSI
         .       >       NEBENUSI
+        .       >       TENUSI
 flag *r:
         .       >       PASI
         .       >       NEPASI
         .       >       NEBEPASI
+        .       >       TEPASI
 flag *s:
         .       >       PARSI
         .       >       NEPARSI
         .       >       NEBEPARSI
+        .       >       TEPARSI
 flag *t:
         .       >       PERSI
         .       >       NEPERSI
         .       >       NEBEPERSI
+        .       >       TEPERSI
 flag *u:
         .       >       PRASI
         .       >       NEPRASI
         .       >       NEBEPRASI
+        .       >       TEPRASI
 flag *v:
         .       >       PRISI
         .       >       NEPRISI
         .       >       NEBEPRISI
+        .       >       TEPRISI
 flag *w:
         .       >       SUSI
         .       >       NESUSI
         .       >       NEBESUSI
+        .       >       TESUSI
 flag *x:
         .       >       UŽSI
         .       >       NEUŽSI
         .       >       NEBEUŽSI
+        .       >       TEUŽSI
 
 suffixes
 

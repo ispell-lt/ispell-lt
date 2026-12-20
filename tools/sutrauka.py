@@ -240,6 +240,19 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
                 wp_word = word[len(pref):]
                 wp_wflags = verbs.get(wp_word)
 
+                if wp_wflags is not None and "Z" in wp_wflags:
+                    # Į žodį su Z neskliaudžiame, nes jis lieka žodyne ir kitaip dingtų ilgesnio žodžio be- ir te- formos (besupastovėti).
+                    break
+
+                if wp_wflags is not None and wrp_word not in verbs and "Z" in wflags:
+                    # Žodis su Z lieka žodyne, nes Hunspell negali kartu pritaikyti be-, te- ir priešdėlio; šaknis gauna tas pačias žymas kaip skliaudžiant, kad nedingtų nė viena forma.
+                    wp_wflags.update(wflags - set("Z"))
+                    wp_wflags.add("X")
+                    wp_wflags.add(pflag)
+                    # Priešdėlių žymos persikėlė į šaknį; paliktos čia jos duotų dvigubą priešdėlį (parpatiko).
+                    wflags.difference_update(f for f, _p in prefixes)
+                    break
+
                 if (wp_wflags is not None and wrp_word not in verbs):
                     # Skliaudžiant priešdėlinius veiksmažodžius su /N /S /X
                     # afiksų žymomis, dėl ispell apribojimo jungiant afiksus,
@@ -285,6 +298,9 @@ def sutrauka(lines, outfile=sys.stdout, myspell=True):
             # /S perdengia /N, todėl abiejų nereikia
             if NS < flags:
                 flags.remove('N')
+            if "Z" in flags:
+                # Z atstoja X, o S priešdėliniam žodžiui duotų netaisyklingas nesi- formas (nesipasakė), todėl paliekame tik ne- ir nebe-.
+                flags = (flags - set("XS")) | (set("N") if "S" in flags else set())
             fl = list(flags)
             fl.sort()
             word += "/" + "".join(fl)
