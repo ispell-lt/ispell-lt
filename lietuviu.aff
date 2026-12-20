@@ -71,6 +71,10 @@ flag *N:
         .       >       NE
         .       >       NEBE
 
+# Daiktavardžiams tik ne-, nes nebe- su daiktavardžiais rašoma atskirai (Lietuvių kalbos rašybos taisyklės, 5.2.7 p.).
+flag *L:
+        .       >       NE
+
 
 flag *S:
         .       >       NE
