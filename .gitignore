@@ -9,5 +9,6 @@ lietuviu.dict.stat
 lietuviu.hash
 lietuviu.stat
 liet-utf8.*
-
-
+duomenys/
+ataskaita.md
+__pycache__/

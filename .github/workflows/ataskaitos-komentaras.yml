@@ -1,0 +1,71 @@
+name: Ataskaitos komentaras
+
+# Atskiras workflow, nes tik jis gauna teisę rašyti komentarus ir PR iš fork'ų; PR kodo jis nevykdo.
+on:
+  workflow_run:
+    workflows: [Tikrinimas]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  komentaras:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    # Du to paties PR paleidimai vienu metu galėtų sukurti du komentarus.
+    concurrency:
+      group: ataskaita-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Ataskaita
+        # Artefakto nėra tik tada, kai Tikrinimas nutrūko anksčiau; tada komentaro neliečiame.
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: ataskaita
+          path: ataskaita
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Komentaras
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          F=ataskaita/ataskaita.md
+          O=ataskaita/pasenusi.md
+          N=ataskaita/pr.txt
+          if [ ! -f "$N" ] || [ -L "$N" ] || [ -L "$F" ] || [ -L "$O" ]; then echo "Ataskaitos nėra."; exit 0; fi
+          if [ ! -f "$F" ] && [ ! -f "$O" ]; then echo "Ataskaitos nėra."; exit 0; fi
+          PR=$(head -c 12 "$N" | tr -cd 0-9)
+          # Artefaktą sukūrė PR kodas, todėl numeriu tikime tik tada, kai to PR versija sutampa su patikrinta.
+          if [ -z "$PR" ] || [ "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" != "$HEAD_SHA" ]; then
+            echo "PR $PR versija ne $HEAD_SHA: ataskaita pasenusi arba ne šio PR, komentaro nerašome."
+            exit 0
+          fi
+          # Tekstą sukūrė PR kodas, todėl ribojame jo dydį ir išjungiame paminėjimus, kad komentaras nieko nekviestų.
+          Z=$(printf '\342\200\213')
+          ID=$(gh api --paginate "repos/$GH_REPO/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ispell-lt-ataskaita -->"))) | .id' | tail -n 1)
+          if [ -f "$F" ]; then
+            grep -v "ispell-lt-ataskaita" "$F" | sed "s/@/@$Z/g" > kunas.md || true
+            # Per ilgą tekstą kerpame ties eilute, kad nesugadintume daugiabaitės raidės.
+            if [ "$(wc -c < kunas.md)" -gt 60000 ]; then
+              { head -c 60000 kunas.md | sed '$d'; echo; echo "⚠️ Ataskaita sutrumpinta."; } > trumpas.md
+              mv trumpas.md kunas.md
+            fi
+            { echo "<!-- ispell-lt-ataskaita -->"; cat kunas.md; } > komentaras.md
+          elif [ -n "$ID" ]; then
+            # Naujesnė PR versija ataskaitos neturi, todėl senąją pažymime kaip pasenusią, kad jos nelaikytų dabartine.
+            { echo "<!-- ispell-lt-ataskaita -->"; echo "## Žodyno pakeitimų ataskaita"; echo; echo "⚠️ Ataskaita pasenusi (versija ${HEAD_SHA:0:7}): $(head -c 300 "$O" | tr -d '@<>`')"; } > komentaras.md
+          else
+            echo "Ataskaitos nėra, o senesnio komentaro nėra."; exit 0
+          fi
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$ID" -F body=@komentaras.md > /dev/null
+          else
+            gh pr comment "$PR" --body-file komentaras.md
+          fi
