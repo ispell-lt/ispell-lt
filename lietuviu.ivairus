@@ -46,7 +46,7 @@ save
 savimi
 savim
 savyje
-tas/NC
+tas/C
 šitas/C
 anas/C
 katras/C
@@ -55,7 +55,7 @@ kieno
 kažkas/C
 abejoks/C
 abejokia/C
-toks/NC
+toks/C
 šioks/C
 šitoks/C
 anoks/C
@@ -67,14 +67,14 @@ visoks/C
 vienoks/C
 kitoks/C
 pati/D
-ta/NC
+ta/C
 šita/C
 ana/C
 katra/C
 kažkatra/C
 kita/C
 visa/NC
-tokia/NC
+tokia/C
 šiokia/C
 šitokia/C
 anokia/C
@@ -815,7 +815,7 @@ kurgi
 regis
 
 # skaitvardžiai
-vienas/BN
+vienas/B
 vieneri/H
 du
 dvi
@@ -903,7 +903,7 @@ aštuonetas/D
 aštuonetukas/D
 devynetas/D
 devynetukas/D
-pirmas/BQN
+pirmas/BQ
 antras/H
 trečias/H
 trečdalis/D
