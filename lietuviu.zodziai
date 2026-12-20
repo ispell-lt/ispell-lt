@@ -3728,7 +3728,7 @@ kažkaip
 kažkiek
 kažkieno
 kažkodėl
-kažkur/N
+kažkur
 kazokinis/BUN
 #keblumas/D                     # yra keblus/.*Q
 keblus/BQ
@@ -3895,7 +3895,6 @@ kiškis/D
 kištukinis/BUN
 kita/D
 kitaip
-kitaip/N
 kitkas/D
 kitur
 kyšis/D
@@ -9158,7 +9157,7 @@ tobulybė/DN
 todėl
 toiterjeras/D
 toiterjerė/D
-tokia/ND
+tokia/D
 toksinas/D
 toksinis/BUN
 tolėliau
