@@ -114,7 +114,7 @@ todėl be make tą patį galima padaryti tiesiogiai, pvz.:
         py tools/surinkti.py dists          (MS Windows)
 
 ispell win32 platinama su W32Tex:
-http://w32tex.org/w32/ispell-3.3.02-w32.tar.xz
+https://www.w32tex.org/w32/ispell-3.4.00-w32.tar.xz
 
 
         Afiksų taisyklėse žymos yra didžiosios ir mažosios raidės, todėl
