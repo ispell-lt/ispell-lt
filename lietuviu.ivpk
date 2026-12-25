@@ -35415,7 +35415,7 @@ kooptacija/D
 kooptavo/PNX
 kooptuoja/ENX
 kooptuoti/TNX
-koordinacija/DN
+koordinacija/D
 koordinavo/PNX
 koordinuoja/ENX
 koordinuoti/TNX
@@ -44667,7 +44667,7 @@ nudiegė/PNX
 nudiegia/ENX
 nudiegti/TNX
 nūdien
-nūdiena/DN
+nūdiena/D
 nūdienis/BUN
 nudienoja/ENX
 nudienojo/PNX
@@ -46085,7 +46085,7 @@ nuospaudas/D
 nuosprendis/D
 nuosproga/D
 nuosprūdis/D
-nuostaba/DN
+nuostaba/D
 #nuostabumas/D                  # yra nuostabus/.*Q
 nuostabus/BQN
 nuostata/D
@@ -61138,7 +61138,7 @@ prabalti/TNX
 prabaltina/ENX
 prabaltino/PNX
 prabaltinti/TNX
-prabanga/DN
+prabanga/D
 prabangiškas/BQN
 #prabangiškumas/D               # yra prabangiškas/.*Q
 #prabangumas/D                  # yra prabangus/.*Q
