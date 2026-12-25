@@ -498,7 +498,7 @@ apimtis/MI
 apipavidalintoja/D
 apipavidalintojas/D
 apygarda/D
-apykaita/DL
+apykaita/D
 apylinkė/D
 apylinkės/D
 apylygis/BU
@@ -1058,7 +1058,7 @@ bejėgis/BU
 bekvapis/BU
 belaisvė/D
 belaisvis/D
-belangė/DL
+belangė/D
 belgas/DL
 belgiškas/BQN
 bemolinis/BUN
@@ -1424,7 +1424,7 @@ cinkas/D
 #čionykštis/DN			# bdv.
 čionykštis/BUN
 cirkas/D
-cirkuliacija/DL
+cirkuliacija/D
 cirkuliacinis/BUN
 cirkuliarinis/BUN
 citata/D
@@ -1581,7 +1581,7 @@ debetas/D
 debiutantas/D
 debiutas/D
 dėdė/D
-dedeklė/DL
+dedeklė/D
 dedikacinis/BUN
 defektas/D
 defektinis/BUN
@@ -1650,7 +1650,7 @@ demonstracinis/BUN
 dendritinis/BUN
 dentalinis/BUN
 departamentas/D
-depiliacija/DL
+depiliacija/D
 depiliacinis/BUN
 depresija/D
 depresinis/BUN
@@ -1675,7 +1675,7 @@ dešinėn
 dešiniarankis/D
 dešininis/BU
 #dešinys/BQ
-dėslumas/DL
+dėslumas/D
 dėsningas/BQN
 dėsnis/D
 dešra/D
@@ -2091,7 +2091,7 @@ eksprezidentas/D
 ekspromtas/D
 eksteritorinis/BUN
 ekstrakcinis/BUN
-ekstraktas/DL
+ekstraktas/D
 ekstralingvistinis/BUN
 ekstraordinarinis/BUN
 ekstravagantiškas/BQN
@@ -2995,7 +2995,7 @@ imigrantas/D
 imitacija/D
 imitacinis/BUN
 impedansas/D
-įmoka/DL
+įmoka/D
 įmonė/D
 imperatorius/D
 imperija/D
@@ -3380,7 +3380,7 @@ jovaras/D
 jubiliatas/D
 jubiliatė/D
 jubiliejinis/BU
-jubiliejus/DL
+jubiliejus/D
 judesys/D
 judrus/BQN
 jugoslavas/D
@@ -4180,7 +4180,7 @@ konversija/D
 konvulsinis/BUN
 kooperatinis/BU
 kooperatyvas/D
-koordinacija/DL
+koordinacija/D
 koordinacinis/BU
 koordinatė/D
 koordinatorė/D
@@ -4987,7 +4987,7 @@ mažametis/D
 mažametė/D
 mažas/BQN
 mažens
-mazgas/DL
+mazgas/D
 mažiukas/D
 mažybinis/BUN
 mažylė/D
@@ -5478,7 +5478,7 @@ nedorėlis/D
 nefritas/D
 negalais
 neganda/D
-negatyvas/DL
+negatyvas/D
 negatyvus/BQ
 negimdinis/BUN
 neįgalus/BQ
@@ -5587,7 +5587,7 @@ notarė/D
 novatoriškas/BQN
 noviciatas/D
 novicijus/D
-nūdiena/DL
+nūdiena/D
 nugalėtoja/D
 nugalėtojas/D
 nugara/D
@@ -5635,7 +5635,7 @@ nuopolis/D
 nuorašas/D
 nuoroda/D
 nuorūka/D
-nuošalė/DL
+nuošalė/D
 nuošalus/BQN
 nuosavas/BQN
 nuosavybė/D
@@ -5644,9 +5644,9 @@ nuoseklus/BQN
 nuosėda/D
 nuoširdus/BQN
 nuoskauda/D
-nuosmukis/DL
+nuosmukis/D
 nuosprendis/D
-nuostaba/DL
+nuostaba/D
 nuostabus/BQN
 nuostata/D
 nuostatas/D
@@ -6053,7 +6053,7 @@ pasienietė/D
 pasienietis/D
 pasienis/D
 pasirinktis/IM
-pasiūla/DL
+pasiūla/D
 pašiūrė/D
 pasyvus/BQN
 paskaita/D
@@ -6274,7 +6274,7 @@ perkūnija/D
 perkūninis/BUN
 perkusinis/BUN
 permaina/D
-permoka/DL
+permoka/D
 pernai
 pernykštis/BU
 peroksidinis/BU
@@ -6651,7 +6651,7 @@ pozityvus/BQN
 požiūris/D
 požymis/D
 praba/D
-prabanga/DL
+prabanga/D
 prabangus/BQN
 pradas/D
 pradingėlis/D
@@ -6662,7 +6662,7 @@ pradinukas/D
 pradinukė/D
 pradmuo/V
 pradžia/D
-pradžiamokslis/DL
+pradžiamokslis/D
 #praeitas/B
 praeitis/MI
 praeivė/D
@@ -8223,7 +8223,7 @@ skulptūra/D
 skundas/D
 skundikas/D
 skundikė/D
-skurdas/DL
+skurdas/D
 skustagalvis/BUD			# LKŽ pateikia ir dkt. formą
 skutas/D
 skutelis/D
@@ -10089,7 +10089,7 @@ zefyras/D
 želė/D
 žemaitė/DL
 žemaitis/DL
-žemaitukas/DL
+žemaitukas/D
 žemas/BQN
 žemdirbys/D
 žemė/D
