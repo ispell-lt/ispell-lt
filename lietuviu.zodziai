@@ -498,7 +498,7 @@ apimtis/MI
 apipavidalintoja/D
 apipavidalintojas/D
 apygarda/D
-apykaita/DN
+apykaita/D
 apylinkė/D
 apylinkės/D
 apylygis/BU
@@ -1424,7 +1424,7 @@ cinkas/D
 #čionykštis/DN			# bdv.
 čionykštis/BUN
 cirkas/D
-cirkuliacija/DN
+cirkuliacija/D
 cirkuliacinis/BUN
 cirkuliarinis/BUN
 citata/D
@@ -1581,7 +1581,7 @@ debetas/D
 debiutantas/D
 debiutas/D
 dėdė/D
-dedeklė/DN
+dedeklė/D
 dedikacinis/BUN
 defektas/D
 defektinis/BUN
@@ -1675,7 +1675,7 @@ dešinėn
 dešiniarankis/D
 dešininis/BU
 #dešinys/BQ
-dėslumas/DN
+dėslumas/D
 dėsningas/BQN
 dėsnis/D
 dešra/D
@@ -2091,7 +2091,7 @@ eksprezidentas/D
 ekspromtas/D
 eksteritorinis/BUN
 ekstrakcinis/BUN
-ekstraktas/DN
+ekstraktas/D
 ekstralingvistinis/BUN
 ekstraordinarinis/BUN
 ekstravagantiškas/BQN
@@ -2324,7 +2324,7 @@ filologė/D
 filologija/D
 filologinis/BU
 filomenija/D
-filosofas/D
+filosofas/DN
 filosofė/DN
 filosofija/D
 filosofinis/BUN
@@ -3380,7 +3380,7 @@ jovaras/D
 jubiliatas/D
 jubiliatė/D
 jubiliejinis/BU
-jubiliejus/DN
+jubiliejus/D
 judesys/D
 judrus/BQN
 jugoslavas/D
@@ -4180,7 +4180,7 @@ konversija/D
 konvulsinis/BUN
 kooperatinis/BU
 kooperatyvas/D
-koordinacija/DN
+koordinacija/D
 koordinacinis/BU
 koordinatė/D
 koordinatorė/D
@@ -4987,7 +4987,7 @@ mažametis/D
 mažametė/D
 mažas/BQN
 mažens
-mazgas/DN
+mazgas/D
 mažiukas/D
 mažybinis/BUN
 mažylė/D
@@ -5587,7 +5587,7 @@ notarė/D
 novatoriškas/BQN
 noviciatas/D
 novicijus/D
-nūdiena/DN
+nūdiena/D
 nugalėtoja/D
 nugalėtojas/D
 nugara/D
@@ -5644,9 +5644,9 @@ nuoseklus/BQN
 nuosėda/D
 nuoširdus/BQN
 nuoskauda/D
-nuosmukis/DN
+nuosmukis/D
 nuosprendis/D
-nuostaba/DN
+nuostaba/D
 nuostabus/BQN
 nuostata/D
 nuostatas/D
@@ -6651,7 +6651,7 @@ pozityvus/BQN
 požiūris/D
 požymis/D
 praba/D
-prabanga/DN
+prabanga/D
 prabangus/BQN
 pradas/D
 pradingėlis/D
@@ -6662,7 +6662,7 @@ pradinukas/D
 pradinukė/D
 pradmuo/V
 pradžia/D
-pradžiamokslis/DN
+pradžiamokslis/D
 #praeitas/B
 praeitis/MI
 praeivė/D
@@ -8410,7 +8410,7 @@ spaustinis/BUN
 spaustuvė/D
 spazmas/D
 spazminis/BUN
-specialistas/D
+specialistas/DN
 specialistė/DN
 specializacija/D
 specialybė/D
@@ -10089,7 +10089,7 @@ zefyras/D
 želė/D
 žemaitė/DN
 žemaitis/DN
-žemaitukas/DN
+žemaitukas/D
 žemas/BQN
 žemdirbys/D
 žemė/D

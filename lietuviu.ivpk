@@ -15513,7 +15513,7 @@ džiūktelėjo/PNX
 džiuktelėti/TNX
 džiūktelėti/TNX
 #džiungasi/E
-džiūsna/DN
+džiūsna/D
 džiūsta/ENXacedfihkjl
 džiūsta/ENXaedfihkprtw
 džiutas/D
@@ -16467,9 +16467,9 @@ filologas/D
 filologė/D
 filologija/D
 filologinis/BUN
-filosofas/D
+filosofas/DN
 filosofavo/PNX
-filosofė/D
+filosofė/DN
 filosofija/D
 filosofinis/BUN
 filosofiškas/BQN
@@ -18245,8 +18245,8 @@ gimnastikavo/PNX
 gimnastikuoja/ENX
 gimnastikuoti/TNX
 gimnazija/D
-gimnazistas/D
-gimnazistė/D
+gimnazistas/DN
+gimnazistė/DN
 gimsta/ERNX
 gimsta/ERNXabln
 gimsta/ERNXacbedfhjmlonqprx
@@ -35084,8 +35084,8 @@ komiškas/BQN
 komitetas/D
 komizmas/D
 komjaunimas/D
-komjaunuolė/D
-komjaunuolis/D
+komjaunuolė/DN
+komjaunuolis/DN
 komoda/D
 kompaktinis/BUN
 kompanija/D
@@ -39238,7 +39238,7 @@ linksminti/TRSX
 #linksmintis/T                  # sngr. linksminti/.*R
 linksmintoja/D
 linksmintojas/D
-linksmybė/D
+linksmybė/DN
 #linksmokas/BQN                 # yra linksmas/.*Q
 #linksmumas/D                   # yra linksmas/.*Q
 linksmuolė/D
@@ -52797,8 +52797,8 @@ parkurti/TNX
 parlakina/ENX
 parlakino/PNX
 parlakinti/TNX
-parlamentaras/D
-parlamentarė/D
+parlamentaras/DN
+parlamentarė/DN
 parlamentarizmas/D
 parlamentas/D
 parlamentinis/BUN
@@ -75337,8 +75337,8 @@ spaustuvinis/BUN
 spazmas/D
 spazminis/BUN
 spazmiškas/BQN
-specialistas/D
-specialistė/D
+specialistas/DN
+specialistė/DN
 specializacija/D
 specializavo/PONX
 #specializavosi/P               # sngr. specializavo/.*O
@@ -99180,8 +99180,8 @@ vienluomis/BUN
 vienmarškinis/BUN
 vienmatis/BUN
 vienmetis/BUN
-vienmintė/D
-vienmintis/D
+vienmintė/DN
+vienmintis/DN
 vienmotoris/BUN
 viennytis/BUN
 vienodas/BQN
@@ -99326,7 +99326,7 @@ viešpatauti/TNX
 viešpatavo/PNX
 viešpatija/D
 viešpats
-viešuma/D
+viešuma/DN
 #viešumas/D                     # yra viešas/.*Q
 viešuomenė/D
 vieta/D
