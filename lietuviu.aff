@@ -17,7 +17,7 @@
 # naudojama: + + + + + + + + + + + + + + + + + + + + + + + + - -
 #
 #            A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
-# naudojama: + + + + + - - + + - + - + + + + + + + + + + + + + -
+# naudojama: + + + + + - - + + - + + + + + + + + + + + + + + + -
 #
 
 compoundwords   off
@@ -70,6 +70,10 @@ prefixes
 flag *N:
         .       >       NE
         .       >       NEBE
+
+# Daiktavardžiams tik ne-, nes nebe- su daiktavardžiais rašoma atskirai (Lietuvių kalbos rašybos taisyklės, 5.2.7 p.).
+flag *L:
+        .       >       NE
 
 
 flag *S:

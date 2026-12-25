@@ -444,8 +444,8 @@ akiuotas/BQN
 akiuoti/TNX
 akivaizda/D
 akivaizdinis/BUN
-akivaizdininkas/DN
-akivaizdininkė/DN
+akivaizdininkas/DL
+akivaizdininkė/DL
 akivaizdybė/D
 #akivaizdumas/D                 # yra akivaizdus/.*Q
 akivaizdus/BQN
@@ -15513,7 +15513,7 @@ džiūktelėjo/PNX
 džiuktelėti/TNX
 džiūktelėti/TNX
 #džiungasi/E
-džiūsna/DN
+džiūsna/D
 džiūsta/ENXacedfihkjl
 džiūsta/ENXaedfihkprtw
 džiutas/D
@@ -24914,8 +24914,7 @@ išdvasa/D
 išdvasina/ENX
 išdvasino/PNX
 išdvasinti/TNX
-išdvėsa/DN
-išdvėsa/N
+išdvėsa/D
 išdvėsė/PNX
 išdvėsėlė/D
 išdvėsėlis/D
@@ -52981,9 +52980,9 @@ partietė/D
 partietis/D
 partija/D
 partikuliarizmas/D
-partinė/DN
+partinė/DL
 partinis/BUN
-partinis/DN
+partinis/DL
 partiškas/BQN
 #partiškumas/D                  # yra partiškas/.*Q
 partitūra/D
@@ -90383,7 +90382,7 @@ tolei
 tolėja/ENX
 tolėjo/PNX
 tolėliau
-tolerancija/DN
+tolerancija/DL
 tolerantingas/BQN
 #tolerantingumas/D              # yra tolerantingas/.*Q
 toleravo/PNX
